@@ -1,0 +1,13 @@
+# API alvo dos testes, em container local: nunca batemos na instância pública (serverest.dev).
+#
+# Usado localmente e no CI (`npm run app:up`), então a versão fica fixa num lugar só.
+# Com Podman: COMPOSE="podman compose" npm run app:up
+services:
+  serverest:
+    # Versão fixa: com `latest`, uma mudança na API quebraria o pipeline sem ninguém ter mexido nos testes.
+    image: docker.io/paulogoncalvesbh/serverest:3.8.0
+    # A imagem só existe para amd64. Em Mac com Apple Silicon ela roda emulada.
+    platform: linux/amd64
+    ports:
+      # Só em 127.0.0.1 (nada aberto para a rede local) e na 3100, porque a 3000 é comum em servidores de dev.
+      - "127.0.0.1:3100:3000"

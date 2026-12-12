@@ -1,0 +1,74 @@
+# Testes de API do ServeRest: rodam em todo PR e quebram o pipeline em caso de regressão.
+name: API Tests (Newman)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write # para publicar o resultado JUnit no PR
+
+# Push novo no mesmo PR cancela a execução anterior: só o último commit interessa
+concurrency:
+  group: api-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  serverest:
+    name: ServeRest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AMBIENTE: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # Antes de subir a API: erro de sintaxe ou de convenção aparece em segundos
+      - name: Validar a collection
+        run: npm run validar
+
+      # Mesmo comando e mesmo compose da máquina local, então a versão da API fica num lugar só
+      - name: Subir o ServeRest
+        run: npm run app:up
+
+      - name: Rodar os testes
+        run: npm run test:serverest
+
+      # A semente é o id da execução: se falhar aqui, dá para repetir a mesma ordem localmente
+      - name: Rodar em ordem aleatória (independência dos testes)
+        env:
+          SEMENTE: ${{ github.run_id }}
+        run: npm run test:ordem
+
+      - name: Log do ServeRest
+        if: failure()
+        run: npm run app:logs
+
+      - name: Publicar resultado JUnit
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: reports/serverest-junit.xml
+          check_name: ServeRest — resultado dos testes
+          include_passed: true
+          detailed_summary: true
+          # Relatório ausente significa que os testes não rodaram: não pode passar em silêncio
+          require_tests: true
+
+      - name: Salvar relatórios
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: serverest-reports
+          path: reports/
+          retention-days: 14

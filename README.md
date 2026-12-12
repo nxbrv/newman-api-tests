@@ -1,6 +1,202 @@
-# newman-api-tests
+# Newman API Tests
 
-Automação de testes de API com **Postman + Newman**, integrada ao **GitHub Actions**, contra o
-[ServeRest](https://serverest.dev) e o [Restful-Booker](https://restful-booker.herokuapp.com).
+[![API Tests (Newman)](https://github.com/nxbrv/newman-api-tests/actions/workflows/api-tests.yml/badge.svg)](https://github.com/nxbrv/newman-api-tests/actions/workflows/api-tests.yml)
+![Postman](https://img.shields.io/badge/Postman-FF6C37?logo=postman&logoColor=white)
+![Newman](https://img.shields.io/badge/Newman-6.2-FF6C37)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
-🚧 Em construção.
+Automação de testes de API com **Postman + Newman**, integrada ao **GitHub Actions**. Se uma regra da API quebrar,
+o pipeline quebra junto.
+
+**APIs alvo:**
+
+- [ServeRest](https://github.com/ServeRest/ServeRest), uma loja virtual feita para praticar testes. Roda em
+  container, local e no CI, então os testes nunca tocam na instância pública.
+- [Restful-Booker](https://restful-booker.herokuapp.com), uma API com bugs de propósito, para a caça a bugs (Fase 4).
+
+🚧 **Em construção:** a Fase 1 está pronta. Veja o [roadmap](#roadmap).
+
+## Arquitetura
+
+```mermaid
+flowchart LR
+    PR[Pull Request / push / manual] --> V[Validar a collection]
+    V --> UP[Subir o ServeRest: compose]
+    UP --> T[Newman: collection]
+    T --> O[Newman: ordem aleatória]
+    T -. requisições .-> S[(ServeRest :3100)]
+    O -. requisições .-> S
+    T --> J[JUnit: check no PR]
+    T --> H[htmlextra: artifact]
+```
+
+## Estratégia de teste
+
+1. **Verificar o efeito, não só a resposta.** Uma API pode responder "alterado com sucesso" sem ter gravado nada.
+   Depois de cadastrar, editar ou excluir, um `GET` confere o que ficou gravado.
+2. **Cada teste cria os próprios dados.** Nenhum depende do anterior, então uma falha não derruba as seguintes.
+   O `npm run test:ordem` prova isso: embaralha as requisições e roda tudo de novo, também no CI.
+3. **Tudo o que é criado é apagado.** Cada cadastro é registrado na hora, mesmo que o teste falhe logo depois,
+   e a pasta **Limpeza** apaga tudo e confirma que nada sobrou.
+4. **O contrato documentado manda.** O ServeRest responde `400` para id inexistente, onde o comum seria `404`.
+   O Swagger documenta `400`, então é isso que o teste espera.
+5. **Teste que nunca falhou não prova nada.** Coloquei um proxy entre o Newman e a API para simular regressões:
+
+   | Bug simulado | Quem pegou |
+   |---|---|
+   | `PUT` responde 200 mas não grava | "A edição foi gravada" e "Não editar para um email já usado" |
+   | `DELETE` responde 200 mas não apaga | "O usuário não existe mais" e a Limpeza |
+   | API aceita email duplicado | "Não cadastrar com email já usado" |
+   | Filtro por email ignorado | "Devolve só o usuário daquele email" |
+
+   Nos dois primeiros, a resposta da edição e da exclusão continuava perfeita. Quem mostrou que nada tinha mudado
+   foi o `GET` de conferência.
+
+## Matriz de casos
+
+Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro do tempo máximo do ambiente.
+
+### Usuários
+
+| Caso | Requisição | Tipo | Esperado |
+|---|---|---|---|
+| Listar usuários | `GET /usuarios` | positivo | 200, quantidade bate com a lista, inclui o recém-criado |
+| Filtrar por email | `GET /usuarios?email=` | positivo | 200, só aquele usuário |
+| Cadastrar administrador | `POST /usuarios` | positivo | 201, gravado com os dados enviados |
+| Cadastrar usuário comum | `POST /usuarios` | positivo | 201, gravado como não administrador |
+| Cadastrar com email já usado | `POST /usuarios` | negativo | 400, "Este email já está sendo usado" |
+| Cadastrar sem os campos obrigatórios | `POST /usuarios` | negativo | 400, aponta os quatro campos |
+| Buscar por id | `GET /usuarios/:id` | positivo | 200, dados exatos |
+| Buscar id inexistente | `GET /usuarios/:id` | negativo | 400, "Usuário não encontrado" |
+| Editar usuário | `PUT /usuarios/:id` | positivo | 200, edição gravada |
+| Editar id inexistente | `PUT /usuarios/:id` | alternativo | 201, cadastra com um id novo |
+| Editar para email já usado | `PUT /usuarios/:id` | negativo | 400, usuário continua como estava |
+| Excluir usuário | `DELETE /usuarios/:id` | positivo | 200, usuário não existe mais |
+| Excluir id inexistente | `DELETE /usuarios/:id` | alternativo | 200, "Nenhum registro excluído" |
+
+Login, produtos, carrinhos, valores-limite e JSON Schema entram na Fase 2.
+
+## Como rodar
+
+Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: `COMPOSE="podman compose" npm run app:up`.
+
+```bash
+npm install
+npm run app:up          # sobe o ServeRest em http://localhost:3100
+npm test                # roda a collection e gera reports/serverest.html
+npm run test:usuarios   # só a pasta Usuários
+npm run test:ordem      # embaralha a ordem dos testes
+npm run validar         # confere a collection sem subir a API
+npm run app:down
+```
+
+Para explorar no Postman, importe os arquivos de `collections/` e `environments/` e escolha o ambiente
+**ServeRest - local**.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `AMBIENTE` | `local` | arquivo de `environments/` a usar (`local` ou `ci`) |
+| `COMPOSE` | `docker compose` | comando de compose (ex.: `podman compose`) |
+| `SEMENTE` | aleatória | repete uma ordem do `test:ordem` |
+
+## Estrutura
+
+```
+collections/
+└── serverest.postman_collection.json     # testes: uma pasta por recurso
+environments/
+├── local.postman_environment.json        # URL e tempo máximo na minha máquina
+└── ci.postman_environment.json           # os mesmos, no GitHub Actions
+scripts/
+├── aguardar-app.mjs                      # espera a API responder
+├── ordem-aleatoria.mjs                   # prova que os testes são independentes
+└── validar-collection.mjs                # sintaxe e convenções da collection
+docker-compose.yml                        # ServeRest com versão fixa (local e CI)
+```
+
+## Decisões
+
+### Por que Newman, e não o Postman CLI?
+
+A própria Postman [recomenda o Postman CLI](https://learning.postman.com/docs/reference/newman-cli/migrate-to-postman-cli),
+que recebe os recursos novos. O Newman é open source e lê só o formato Collection v2.1. Escolhi o Newman por três
+motivos:
+
+- **Relatórios.** O [htmlextra](https://github.com/DannyDainton/newman-reporter-htmlextra) mostra cada requisição com
+  corpo, resposta e asserções. O Postman CLI tem reporters próprios (`cli`, `json`, `junit`, `html`).
+- **É uma biblioteca Node.** O `test:ordem` carrega a collection, embaralha e executa por código.
+- **Tudo vem do `npm ci`.** A versão fica no `package-lock.json`, igual na minha máquina e no CI.
+
+"O Postman CLI exige conta" não entrou na lista, porque
+[ele roda arquivos locais sem login](https://learning.postman.com/docs/postman-cli/postman-cli-run-collection).
+
+**Quando eu escolheria o Postman CLI:** num time que já usa o Postman na nuvem e quer os resultados lá, que precisa
+do formato Collection v3 ou de suporte oficial. O custo do Newman é depender da comunidade: hoje o `npm audit` aponta vulnerabilidades
+em dependências dele e do htmlextra, mesmo nas versões mais recentes. Aceito o risco porque ele só executa a minha
+própria collection contra um container local.
+
+### Estrutura da collection
+
+- **Uma collection por API, uma pasta por recurso.** Os scripts comuns ficam num lugar só, e `--folder` roda uma parte.
+- **Scripts em três níveis.** A collection cuida do que vale para tudo (trava, limpeza, tempo, formato), a pasta
+  prepara os dados, e a requisição só verifica o próprio caso.
+- **Trava contra alvo remoto.** Se `baseUrl` não for local, nenhuma requisição sai e a execução falha. Falhar é
+  essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
+
+### Variáveis e ambientes
+
+| Escopo | O que guarda | Exemplo |
+|---|---|---|
+| Ambiente | o que muda conforme **onde** roda | `baseUrl`, `tempoMaximoMs` |
+| Collection | dados criados **durante** a execução | `usuarioId`, `novoEmail` |
+
+O tempo máximo é maior no CI (2 s, contra 1 s local) porque o runner é compartilhado. Ele pega travamentos, e não
+mede performance: para isso existe o meu projeto de [testes com k6](https://github.com/nxbrv/k6-performance-tests).
+
+### Reporters
+
+| Reporter | Para quem | Onde aparece |
+|---|---|---|
+| `cli` | quem está rodando | terminal e log do job |
+| `junit` | o GitHub | check e resumo no PR |
+| `htmlextra` | quem investiga uma falha | `reports/serverest.html`, artifact no CI |
+
+### Armadilhas do Newman que encontrei
+
+Três jeitos de ter um pipeline verde que não testa nada. O `npm run validar` barra os três: proíbe `async/await`,
+`pm.sendRequest` fora dos ajudantes e `api.` sem passar o `pm`.
+
+1. **`pm.test` com função `async`** aparece como ✓ antes de a asserção rodar.
+2. **Erro dentro do callback de `pm.sendRequest`** é engolido: o teste some do relatório em vez de falhar.
+3. **Função compartilhada que usa o `pm` de outro script:** a requisição se perde, e o teste some. Por isso os
+   ajudantes recebem o `pm` de quem chama: `api(pm).criarUsuario(...)`.
+
+## CI/CD
+
+O [`api-tests.yml`](.github/workflows/api-tests.yml) roda em todo PR, a cada push na `main` e manualmente.
+
+- **O CI usa o mesmo compose da máquina local**, e não um *service container*. Assim a versão do ServeRest fica num
+  arquivo só.
+- **A semente da ordem aleatória é o id da execução.** Se falhar, `SEMENTE=<id> npm run test:ordem` repete a ordem.
+- **Sem relatório, o job falha** (`require_tests`): ausência de resultado não conta como sucesso.
+
+## Como usei IA
+
+Este projeto é desenvolvido em par com o [Claude Code](https://claude.com/claude-code), por isso o Claude aparece
+como coautor nos commits.
+
+- **O que ficou comigo:** o escopo, as APIs, as fases, as regras do projeto (registradas no [`CLAUDE.md`](CLAUDE.md))
+  e a revisão de cada PR antes do merge.
+- **O que a IA acelerou:** escrever a collection, os scripts e o workflow, sondar o comportamento real da API e
+  simular regressões para confirmar que os testes falham quando deveriam.
+
+Um objetivo do projeto também é **aprender**: o `CLAUDE.md` pede que toda decisão nova venha explicada, para que eu
+consiga defender cada linha.
+
+## Roadmap
+
+- [x] **Fase 1:** fundação, CRUD de usuários e pipeline no PR
+- [ ] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
+- [ ] **Fase 3:** fluxo de ponta a ponta e testes data-driven
+- [ ] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
+- [ ] **Fase 5:** relatórios no GitHub Pages e análise dos resultados
