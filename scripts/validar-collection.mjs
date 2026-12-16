@@ -24,7 +24,7 @@ function validarScripts(item, onde, ehRaiz) {
     if (/\b(async|await)\b/.test(limpo)) erros.push(`${local}: não use async/await, o teste passaria sem verificar nada`);
     // `api.x` usaria o pm de um script já terminado: a requisição se perde e o teste some do relatório.
     if (/\bapi\s*\./.test(limpo)) erros.push(`${local}: use api(pm).funcao(), não api.funcao()`);
-    // Os ajudantes tratam erro em callback. Um sendRequest solto poderia engolir a falha.
+    // api(pm).enviar transforma erro de callback em teste que falha. Um sendRequest solto engoliria a falha.
     if (!ehRaiz && /pm\.sendRequest/.test(limpo)) {
       erros.push(`${local}: use os ajudantes de api(pm) em vez de pm.sendRequest`);
     }
@@ -45,8 +45,12 @@ function validarItens(itens, onde) {
     }
 
     totalRequisicoes += 1;
-    const url = item.request.url?.raw ?? item.request.url ?? '';
-    if (!url.startsWith('{{baseUrl}}')) erros.push(`${local}: a URL deve começar com {{baseUrl}}`);
+    const url = item.request.url ?? '';
+    if (!/^\{\{baseUrl\}\}([/?]|$)/.test(url.raw ?? url)) erros.push(`${local}: a URL deve começar com {{baseUrl}}`);
+    // O Newman monta a requisição com url.host, não com url.raw: os dois precisam apontar para o mesmo lugar.
+    if (typeof url === 'object' && JSON.stringify(url.host) !== '["{{baseUrl}}"]') {
+      erros.push(`${local}: url.host deve ser exatamente ["{{baseUrl}}"]`);
+    }
     if (!item.request.description) erros.push(`${local}: falta a descrição (o porquê do teste)`);
     const testes = (item.event ?? []).filter((evento) => evento.listen === 'test').map(codigoDe).join('\n');
     if (!/pm\.test\(|api\(pm\)\.testar/.test(testes)) erros.push(`${local}: requisição sem teste próprio`);

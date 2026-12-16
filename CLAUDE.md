@@ -17,7 +17,7 @@ ambientes, reporters) quando introduzir algo novo, para que o autor consiga defe
 - **[Restful-Booker](https://restful-booker.herokuapp.com)** (~30%, Fase 4): tem bugs de propósito. Os testes que
   os expõem rodam num job exploratório, que não quebra o PR, e viram issues.
 - **Nunca** rode contra a instância pública `serverest.dev`: o pre-request da collection bloqueia qualquer
-  `baseUrl` que não seja local.
+  `baseUrl` ou URL de requisição que não seja local.
 - Não use a porta 3000 no host: é de outro projeto do autor.
 
 Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
@@ -64,7 +64,8 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
 
 - **Nada de `async/await` nos scripts.** No Newman 6.2.3, `pm.test` com função async aparece como ✓ antes de a
   asserção rodar, e `pm.sendRequest` não devolve promise. Use callback com `done`.
-- **Erro lançado dentro de callback é engolido.** Use `try/catch` + `done(erro)`, como em `testarUsuarioGravado`.
+- **Erro lançado dentro de callback é engolido.** `api(pm).enviar` o transforma num teste que falha. Dentro de um
+  `pm.test` com `done`, use `try/catch` + `done(erro)`, como em `testarUsuarioGravado`.
 - **Sempre `api(pm)`, nunca `api.`**: cada script tem o próprio `pm`. Com o `pm` de um script já terminado, a
   requisição se perde e o teste **some** do relatório sem falhar.
 - `api = ...` sem `const` é de propósito: só assim fica visível nos outros scripts da requisição.

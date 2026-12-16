@@ -11,9 +11,10 @@ permissions:
   contents: read
   checks: write # para publicar o resultado JUnit no PR
 
-# Push novo no mesmo PR cancela a execução anterior: só o último commit interessa
+# Push novo no mesmo PR cancela a execução anterior: só o último commit interessa.
+# Fora de PR, cada execução tem o próprio grupo: todo commit da main precisa ter resultado.
 concurrency:
-  group: api-tests-${{ github.ref }}
+  group: api-tests-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

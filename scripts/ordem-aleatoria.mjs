@@ -27,7 +27,12 @@ function embaralhar(lista) {
 
 const collection = JSON.parse(readFileSync('collections/serverest.postman_collection.json', 'utf8'));
 // Só dentro das pastas: a ordem entre elas fica, porque "Limpeza" precisa ser a última.
-for (const pasta of collection.item) embaralhar(pasta.item);
+function embaralharPasta(pasta) {
+  if (!pasta.item) return; // é uma requisição, não uma pasta
+  embaralhar(pasta.item);
+  pasta.item.forEach(embaralharPasta);
+}
+collection.item.forEach(embaralharPasta);
 
 console.log(`Semente: ${semente}`);
 newman.run(
@@ -40,8 +45,10 @@ newman.run(
   (erro, resumo) => {
     const falhas = resumo?.run.failures.length ?? 0;
     const { total = 0 } = resumo?.run.stats.assertions ?? {};
-    if (erro || falhas > 0) {
-      console.error(`\n✗ ${erro?.message ?? `${falhas} falha(s)`}. Para repetir: SEMENTE=${semente} npm run test:ordem`);
+    // Zero asserções também é falha: significa que nada foi testado.
+    if (erro || falhas > 0 || total === 0) {
+      const motivo = erro?.message ?? (falhas > 0 ? `${falhas} falha(s)` : 'nenhuma asserção rodou');
+      console.error(`\n✗ ${motivo}. Para repetir: SEMENTE=${semente} npm run test:ordem`);
       process.exitCode = 1;
       return;
     }

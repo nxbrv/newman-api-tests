@@ -140,8 +140,8 @@ própria collection contra um container local.
 - **Uma collection por API, uma pasta por recurso.** Os scripts comuns ficam num lugar só, e `--folder` roda uma parte.
 - **Scripts em três níveis.** A collection cuida do que vale para tudo (trava, limpeza, tempo, formato), a pasta
   prepara os dados, e a requisição só verifica o próprio caso.
-- **Trava contra alvo remoto.** Se `baseUrl` não for local, nenhuma requisição sai e a execução falha. Falhar é
-  essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
+- **Trava contra alvo remoto.** Se o `baseUrl` ou a URL da requisição não for local, ela não sai e a execução falha.
+  Falhar é essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
 
 ### Variáveis e ambientes
 
@@ -167,7 +167,8 @@ Três jeitos de ter um pipeline verde que não testa nada. O `npm run validar` b
 `pm.sendRequest` fora dos ajudantes e `api.` sem passar o `pm`.
 
 1. **`pm.test` com função `async`** aparece como ✓ antes de a asserção rodar.
-2. **Erro dentro do callback de `pm.sendRequest`** é engolido: o teste some do relatório em vez de falhar.
+2. **Erro dentro do callback de `pm.sendRequest`** é engolido: o teste some do relatório em vez de falhar. Por isso
+   o ajudante `api(pm).enviar` captura o erro e registra um teste que falha.
 3. **Função compartilhada que usa o `pm` de outro script:** a requisição se perde, e o teste some. Por isso os
    ajudantes recebem o `pm` de quem chama: `api(pm).criarUsuario(...)`.
 
