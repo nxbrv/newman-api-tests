@@ -19,6 +19,7 @@
   { "recurso": "usuarios", "campo": "nome", "caso": "ausente", "erro": "nome é obrigatório" },
   { "recurso": "usuarios", "campo": "nome", "caso": "vazio", "valor": "", "erro": "nome não pode ficar em branco" },
   { "recurso": "usuarios", "campo": "nome", "caso": "número", "valor": 1, "erro": "nome deve ser uma string" },
+  { "recurso": "usuarios", "campo": "nome", "caso": "só espaços", "valor": "   " },
   { "recurso": "usuarios", "campo": "nome", "caso": "com acento e emoji", "valor": "João Ação 😀" },
   { "recurso": "usuarios", "campo": "administrador", "caso": "ausente", "erro": "administrador é obrigatório" },
   { "recurso": "usuarios", "campo": "administrador", "caso": "booleano", "valor": true, "erro": "administrador deve ser 'true' ou 'false'" },

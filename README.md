@@ -15,7 +15,7 @@ o pipeline quebra junto.
 - [Restful-Booker](https://restful-booker.herokuapp.com), uma API com bugs de propósito, para a caça a bugs (Fase 4).
 
 🚧 **Em construção:** as Fases 1 a 3 estão prontas: 59 casos isolados, um fluxo de compra de 15 passos e
-53 linhas de validação de campos. Veja o [roadmap](#roadmap).
+54 linhas de validação de campos. Veja o [roadmap](#roadmap).
 
 ## Arquitetura
 
@@ -162,18 +162,18 @@ Um administrador e um cliente, do cadastro ao fim da compra. Cada passo usa o qu
 | 5. Cliente entra | `POST /login` | 200, token guardado |
 | 6. Cliente encontra o produto pelo nome | `GET /produtos?nome=` | 200, só o produto do administrador |
 | 7. Cliente põe 2 unidades no carrinho | `POST /carrinhos` | 201, total 200, estoque 3 |
-| 8. Administrador não consegue excluir o produto | `DELETE /produtos/:id` | 400, o carrinho trava a exclusão |
-| 9. Administrador aumenta o preço para 150 | `PUT /produtos/:id` | 200, o carrinho mantém o preço de 100 |
+| 8. Administrador não consegue excluir o produto | `DELETE /produtos/:id` | 400, o carrinho trava a exclusão, produto não muda |
+| 9. Administrador aumenta o preço para 150 | `PUT /produtos/:id` | 200, preço novo gravado, o carrinho mantém o de 100 |
 | 10. Cliente cancela a compra | `DELETE /carrinhos/cancelar-compra` | 200, estoque volta a 5 |
 | 11. Cliente põe 3 unidades em outro carrinho | `POST /carrinhos` | 201, total 450 com o preço novo, estoque 2 |
 | 12. Cliente conclui a compra | `DELETE /carrinhos/concluir-compra` | 200, estoque continua em 2 |
 | 13. Administrador exclui o produto | `DELETE /produtos/:id` | 200, agora sem carrinho que impeça |
-| 14. Cliente exclui a conta | `DELETE /usuarios/:id` | 200 |
+| 14. Cliente exclui a conta | `DELETE /usuarios/:id` | 200, conta não existe mais |
 | 15. O token do cliente deixa de valer | `DELETE /carrinhos/cancelar-compra` | 401, o dono não existe mais |
 
 ### Validação de campos (orientada a dados)
 
-São 53 linhas em [`data/campos.json`](data/campos.json): 7 de login, 20 de usuários e 26 de produtos. Cada linha parte de um
+São 54 linhas em [`data/campos.json`](data/campos.json): 7 de login, 21 de usuários e 26 de produtos. Cada linha parte de um
 corpo válido e troca um campo só:
 
 ```json
@@ -186,7 +186,7 @@ corpo válido e troca um campo só:
 | Tipo errado | número no nome, booleano em `administrador`, texto no preço |
 | Formato inválido | email sem arroba, com dois arrobas, sem domínio completo |
 | Limites | preço 0 e 1, estoque -1 e 0, 9007199254740991 e um a mais |
-| Aceitos | acento e emoji no nome, número enviado como texto |
+| Aceitos | acento e emoji no nome, nome de usuário só com espaços, número enviado como texto |
 
 Recusa precisa trazer a mensagem exata, e um `GET` confere que nada foi gravado. Valor aceito é conferido no registro
 gravado.
@@ -325,6 +325,7 @@ A quarta não deixa o pipeline verde, mas esconde a falha no check do PR:
 4. **O reporter `junit` perde iterações.** Quando os scripts usam `pm.sendRequest`, ele guarda só a última linha do
    arquivo de dados: com uma linha quebrada no meio, o Newman terminava com erro e o JUnit saía sem nenhuma falha. Por
    isso o `test:dados` usa o Newman como biblioteca e gera o próprio JUnit, com uma suíte por linha.
+   O script também falha se algum teste esperado de uma linha não rodar.
 
 ## CI/CD
 

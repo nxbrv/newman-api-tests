@@ -3038,7 +3038,9 @@
 									"",
 									"api(pm).testarContrato('cadastro');",
 									"",
-									"pm.collectionVariables.set('fluxoProdutoId', pm.response.json()._id);"
+									"pm.collectionVariables.set('fluxoProdutoId', pm.response.json()._id);",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 5);"
 								]
 							}
 						}
@@ -3269,6 +3271,17 @@
 									"api(pm).testarResposta(400, {",
 									"    message: 'Não é permitido excluir produto que faz parte de carrinho',",
 									"    idCarrinhos: [pm.collectionVariables.get('fluxoCarrinhoId')],",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('fluxoProdutoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('fluxoProdutoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('fluxoProdutoDescricao'),",
+									"        quantidade: 3,",
+									"        _id: pm.collectionVariables.get('fluxoProdutoId'),",
+									"    });",
 									"});"
 								]
 							}
@@ -3314,6 +3327,17 @@
 									"        quantidadeTotal: 2,",
 									"        idUsuario: pm.collectionVariables.get('fluxoClienteId'),",
 									"        _id: pm.collectionVariables.get('fluxoCarrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto ficou com o preço novo', '/produtos/' + pm.collectionVariables.get('fluxoProdutoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('fluxoProdutoNome'),",
+									"        preco: 150,",
+									"        descricao: pm.collectionVariables.get('fluxoProdutoDescricao'),",
+									"        quantidade: 3,",
+									"        _id: pm.collectionVariables.get('fluxoProdutoId'),",
 									"    });",
 									"});"
 								]
@@ -3532,7 +3556,12 @@
 							"script": {
 								"type": "text/javascript",
 								"exec": [
-									"api(pm).testarResposta(200, 'Registro excluído com sucesso');"
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarGravado('A conta não existe mais', '/usuarios/' + pm.collectionVariables.get('fluxoClienteId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(400);",
+									"    pm.expect(resposta.json().message).to.eql('Usuário não encontrado');",
+									"});"
 								]
 							}
 						}

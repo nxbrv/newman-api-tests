@@ -40,12 +40,15 @@ jobs:
 
       # Mesmo comando e mesmo compose da máquina local, então a versão da API fica num lugar só
       - name: Subir o ServeRest
+        id: api
         run: npm run app:up
 
       - name: Rodar os testes
         run: npm run test:serverest
 
+      # Roda mesmo se o passo anterior falhar: uma regressão não pode esconder a outra
       - name: Rodar os testes orientados a dados
+        if: ${{ !cancelled() && steps.api.outcome == 'success' }}
         run: npm run test:dados
 
       # A semente é o id da execução: se falhar aqui, dá para repetir a mesma ordem localmente

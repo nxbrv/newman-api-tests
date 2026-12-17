@@ -12,7 +12,7 @@
     "app:logs": "${COMPOSE:-docker compose} logs serverest",
     "validar": "node scripts/validar-collection.mjs",
     "rodar": "newman run collections/serverest.postman_collection.json -e environments/${AMBIENTE:-local}.postman_environment.json -r cli,htmlextra,junit --reporter-htmlextra-export reports/serverest.html --reporter-htmlextra-title 'ServeRest: testes de API' --reporter-htmlextra-browserTitle 'ServeRest: testes de API' --reporter-junit-export reports/serverest-junit.xml",
-    "test": "npm run test:serverest && npm run test:dados",
+    "test": "npm run test:serverest; principal=$?; npm run test:dados && exit $principal",
     "test:serverest": "npm run rodar -- --folder Login --folder Usuários --folder Produtos --folder Carrinhos --folder 'Fluxo de compra' --folder Limpeza",
     "test:login": "npm run rodar -- --folder Login --folder Limpeza",
     "test:usuarios": "npm run rodar -- --folder Usuários --folder Limpeza",
