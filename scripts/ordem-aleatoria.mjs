@@ -26,9 +26,13 @@ function embaralhar(lista) {
 }
 
 const collection = JSON.parse(readFileSync('collections/serverest.postman_collection.json', 'utf8'));
+// "Dados" precisa de um arquivo de dados: roda no test:dados.
+collection.item = collection.item.filter((pasta) => pasta.name !== 'Dados');
 // Só dentro das pastas: a ordem entre elas fica, porque "Limpeza" precisa ser a última.
+// O fluxo é a exceção: cada passo depende do anterior.
 function embaralharPasta(pasta) {
   if (!pasta.item) return; // é uma requisição, não uma pasta
+  if (pasta.name === 'Fluxo de compra') return;
   embaralhar(pasta.item);
   pasta.item.forEach(embaralharPasta);
 }

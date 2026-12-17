@@ -45,6 +45,9 @@ jobs:
       - name: Rodar os testes
         run: npm run test:serverest
 
+      - name: Rodar os testes orientados a dados
+        run: npm run test:dados
+
       # A semente é o id da execução: se falhar aqui, dá para repetir a mesma ordem localmente
       - name: Rodar em ordem aleatória (independência dos testes)
         env:
@@ -59,7 +62,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
-          report_paths: reports/serverest-junit.xml
+          report_paths: reports/serverest*-junit.xml
           check_name: ServeRest — resultado dos testes
           include_passed: true
           detailed_summary: true

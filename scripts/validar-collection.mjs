@@ -64,6 +64,15 @@ for (const caminho of jsonsDe('collections')) {
   validarItens(collection.item, caminho);
 }
 
+// O test:serverest lista as pastas com --folder. Uma pasta nova fora da lista nunca rodaria, e ninguém perceberia.
+// "Dados" é a exceção: roda no test:dados.
+const comando = `${ler('package.json').scripts['test:serverest']} `.replaceAll("'", '');
+for (const { name } of ler('collections/serverest.postman_collection.json').item) {
+  if (name !== 'Dados' && !comando.includes(`--folder ${name} `)) {
+    erros.push(`package.json: a pasta "${name}" não está no test:serverest`);
+  }
+}
+
 // Variável que existe só em um ambiente: funciona na minha máquina e quebra no CI.
 const ambientes = jsonsDe('environments').map((caminho) => ({ caminho, chaves: ler(caminho).values.map((valor) => valor.key) }));
 const todasAsChaves = new Set(ambientes.flatMap((ambiente) => ambiente.chaves));
