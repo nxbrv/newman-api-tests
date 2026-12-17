@@ -27,7 +27,11 @@ Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 - `DELETE` de id inexistente responde **200** com "Nenhum registro excluído".
 - O filtro `nome` busca por trecho. `email` é o filtro seguro para achar um usuário só.
 - `administrador` é string (`'true'`/`'false'`), não booleano.
-- O Swagger da versão em uso está na imagem, em `/app/docs/swagger.json`: é a fonte dos schemas da Fase 2.
+- Excluir produto que está em carrinho responde `idCarrinhos`. O Swagger documenta `idCarrinho`.
+- Produto ou usuário que está em carrinho não pode ser excluído (400). Cancelar a compra devolve o estoque, concluir não.
+- O token do login vale 10 minutos.
+- O Swagger da versão em uso está na imagem, em `/app/docs/swagger.json`: é a fonte dos tipos e limites dos schemas.
+  Ele não marca campo obrigatório nas respostas, e os nossos schemas exigem todos.
 
 ## Comandos
 
@@ -35,7 +39,7 @@ Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 npm install
 npm run app:up           # sobe o ServeRest (com Podman: COMPOSE="podman compose" npm run app:up)
 npm test                 # collection do ServeRest, com relatórios em reports/
-npm run test:usuarios    # só uma pasta (+ Limpeza)
+npm run test:usuarios    # só uma pasta (+ Limpeza); também test:login, test:produtos e test:carrinhos
 npm run test:ordem       # ordem aleatória (repetir: SEMENTE=123 npm run test:ordem)
 npm run validar          # sintaxe e convenções da collection, sem subir a API
 npm run app:down
@@ -49,13 +53,18 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
 - `collections/serverest.postman_collection.json`: uma collection por API, uma pasta por recurso. O JSON é a fonte:
   editou no Postman, exporte em **Collection v2.1** por cima do arquivo.
 - Scripts em três níveis, que rodam nesta ordem: collection → pasta → requisição.
-  - Collection: trava de alvo local, ajudantes `api(pm)`, testes comuns (JSON, tempo) e registro para limpeza.
+  - Collection: trava de alvo local, contratos (JSON Schema), ajudantes `api(pm)`, testes comuns (JSON, tempo) e
+    registro para limpeza.
   - Pasta: dados de apoio. Em "Usuários", cada teste recebe um usuário próprio (`usuarioId`, `usuarioEmail`...)
-    e dados inéditos para cadastro (`novoNome`, `novoEmail`...).
+    e dados inéditos para cadastro (`novoNome`, `novoEmail`...). "Produtos" recebe `adminToken` e `produtoId`.
+    "Carrinhos" recebe também `clienteToken` e `outroProdutoId`.
   - Requisição: só as verificações daquele caso.
 - Todo teste é independente da ordem. Nunca use dados deixados por outro teste nem o usuário padrão da API.
-- Tudo o que é criado entra em `usuariosCriados`, e a pasta **Limpeza** (sempre a última) apaga.
-- Quem altera dados confere o estado com `api(pm).testarUsuarioGravado(...)`, não só a resposta.
+- Tudo o que é criado entra em `usuariosCriados`, `produtosCriados` ou `tokensComCarrinho`, e a pasta **Limpeza**
+  (sempre a última) apaga, nesta ordem: carrinhos, produtos, usuários.
+- Quem altera dados, ou é recusado ao tentar, confere o estado com `api(pm).testarGravado(...)` ou `testarEstoque(...)`,
+  não só a resposta.
+- Resposta de sucesso com dados: `testarContrato(nome)`. Recusa: `testarResposta(status, corpo)`, com o corpo exato.
 - `environments/`: só o que muda entre ambientes (`baseUrl`, `tempoMaximoMs`), com as mesmas chaves em todos.
   O ambiente vem de `AMBIENTE` (`local` por padrão).
 - Código, comentários, nomes de testes, README e commits em **português**.
@@ -65,7 +74,7 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
 - **Nada de `async/await` nos scripts.** No Newman 6.2.3, `pm.test` com função async aparece como ✓ antes de a
   asserção rodar, e `pm.sendRequest` não devolve promise. Use callback com `done`.
 - **Erro lançado dentro de callback é engolido.** `api(pm).enviar` o transforma num teste que falha. Dentro de um
-  `pm.test` com `done`, use `try/catch` + `done(erro)`, como em `testarUsuarioGravado`.
+  `pm.test` com `done`, use `try/catch` + `done(erro)`, como em `testarGravado`.
 - **Sempre `api(pm)`, nunca `api.`**: cada script tem o próprio `pm`. Com o `pm` de um script já terminado, a
   requisição se perde e o teste **some** do relatório sem falhar.
 - `api = ...` sem `const` é de propósito: só assim fica visível nos outros scripts da requisição.
@@ -84,7 +93,7 @@ Uma branch `feat/fase-N-...` por fase, com PR. O autor revisa e faz o merge. O C
 ## Roadmap
 
 - [x] Fase 1: fundação, CRUD de usuários e pipeline no PR
-- [ ] Fase 2: cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
+- [x] Fase 2: cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [ ] Fase 3: fluxo de ponta a ponta e testes data-driven
 - [ ] Fase 4: Restful-Booker, caça a bugs, issues e job exploratório
 - [ ] Fase 5: relatórios no GitHub Pages e análise no README

@@ -7,6 +7,239 @@
 	},
 	"item": [
 		{
+			"name": "Login",
+			"description": "POST /login. Cada teste recebe um usuário próprio, criado no pre-request desta pasta.",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"api(pm).criarUsuario('usuario');"
+						]
+					}
+				}
+			],
+			"item": [
+				{
+					"name": "Login com sucesso",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Mensagem: Login realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Login realizado com sucesso');",
+									"});",
+									"",
+									"api(pm).testarContrato('login');",
+									"",
+									"// Cancelar sem ter carrinho não altera nada, mas exige um token válido.",
+									"pm.test('O token dá acesso a uma rota protegida', (done) => {",
+									"    const token = pm.response.json().authorization;",
+									"    api(pm).enviar('DELETE', '/carrinhos/cancelar-compra', { token }, (erro, resposta) => {",
+									"        try {",
+									"            pm.expect(erro).to.equal(null);",
+									"            pm.expect(resposta.code).to.eql(200);",
+									"            done();",
+									"        } catch (falha) {",
+									"            done(falha);",
+									"        }",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{usuarioEmail}}\",\n  \"password\": \"{{usuarioSenha}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Não basta devolver um token: ele precisa dar acesso a uma rota protegida."
+					},
+					"response": []
+				},
+				{
+					"name": "Não entrar com senha errada",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Email e/ou senha inválidos');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{usuarioEmail}}\",\n  \"password\": \"senha-errada\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Email cadastrado, senha errada."
+					},
+					"response": []
+				},
+				{
+					"name": "Não entrar com email não cadastrado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Email e/ou senha inválidos');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"nao-cadastrado@example.com\",\n  \"password\": \"{{usuarioSenha}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "A mensagem é a mesma da senha errada: se fosse outra, daria para descobrir quais emails têm conta."
+					},
+					"response": []
+				},
+				{
+					"name": "Não entrar sem os campos obrigatórios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    email: 'email é obrigatório',",
+									"    password: 'password é obrigatório',",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Aponta os dois campos de uma vez."
+					},
+					"response": []
+				},
+				{
+					"name": "Não entrar com valores inválidos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    email: 'email deve ser um email válido',",
+									"    password: 'password não pode ficar em branco',",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"email-invalido\",\n  \"password\": \"\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Email fora do formato e senha em branco."
+					},
+					"response": []
+				}
+			]
+		},
+		{
 			"name": "Usuários",
 			"description": "CRUD de /usuarios. O pre-request desta pasta cria um usuário novo para cada teste, então eles rodam em qualquer ordem.",
 			"event": [
@@ -45,7 +278,9 @@
 									"",
 									"pm.test('A lista inclui o usuário recém-criado', () => {",
 									"    pm.expect(corpo.usuarios.map((usuario) => usuario._id)).to.include(pm.collectionVariables.get('usuarioId'));",
-									"});"
+									"});",
+									"",
+									"api(pm).testarContrato('usuarios');"
 								]
 							}
 						}
@@ -80,7 +315,9 @@
 									"    const corpo = pm.response.json();",
 									"    pm.expect(corpo.quantidade).to.eql(1);",
 									"    pm.expect(corpo.usuarios[0]._id).to.eql(pm.collectionVariables.get('usuarioId'));",
-									"});"
+									"});",
+									"",
+									"api(pm).testarContrato('usuarios');"
 								]
 							}
 						}
@@ -122,11 +359,9 @@
 									"});",
 									"",
 									"const { _id } = pm.response.json();",
-									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
-									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
-									"});",
+									"api(pm).testarContrato('cadastro');",
 									"",
-									"api(pm).testarUsuarioGravado('O usuário foi gravado com os dados enviados', _id, (resposta) => {",
+									"api(pm).testarGravado('O usuário foi gravado com os dados enviados', '/usuarios/' + _id, (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(200);",
 									"    pm.expect(resposta.json()).to.eql({",
 									"        nome: pm.collectionVariables.get('novoNome'),",
@@ -180,11 +415,9 @@
 									"});",
 									"",
 									"const { _id } = pm.response.json();",
-									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
-									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
-									"});",
+									"api(pm).testarContrato('cadastro');",
 									"",
-									"api(pm).testarUsuarioGravado('O usuário foi gravado como não administrador', _id, (resposta) => {",
+									"api(pm).testarGravado('O usuário foi gravado como não administrador', '/usuarios/' + _id, (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(200);",
 									"    pm.expect(resposta.json()).to.eql({",
 									"        nome: pm.collectionVariables.get('novoNome'),",
@@ -330,7 +563,9 @@
 									"        administrador: 'true',",
 									"        _id: pm.collectionVariables.get('usuarioId'),",
 									"    });",
-									"});"
+									"});",
+									"",
+									"api(pm).testarContrato('usuario');"
 								]
 							}
 						}
@@ -400,7 +635,7 @@
 									"    pm.expect(pm.response.json().message).to.eql('Registro alterado com sucesso');",
 									"});",
 									"",
-									"api(pm).testarUsuarioGravado('A edição foi gravada', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"api(pm).testarGravado('A edição foi gravada', '/usuarios/' + pm.collectionVariables.get('usuarioId'), (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(200);",
 									"    pm.expect(resposta.json()).to.eql({",
 									"        nome: pm.collectionVariables.get('novoNome'),",
@@ -455,15 +690,13 @@
 									"});",
 									"",
 									"const { _id } = pm.response.json();",
-									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
-									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
-									"});",
+									"api(pm).testarContrato('cadastro');",
 									"",
 									"pm.test('O id é gerado pela API, não o da URL', () => {",
 									"    pm.expect(_id).to.not.eql(pm.collectionVariables.get('idInexistente'));",
 									"});",
 									"",
-									"api(pm).testarUsuarioGravado('O usuário foi gravado com os dados enviados', _id, (resposta) => {",
+									"api(pm).testarGravado('O usuário foi gravado com os dados enviados', '/usuarios/' + _id, (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(200);",
 									"    pm.expect(resposta.json()).to.eql({",
 									"        nome: pm.collectionVariables.get('novoNome'),",
@@ -526,7 +759,7 @@
 									"    pm.expect(pm.response.json().message).to.eql('Este email já está sendo usado');",
 									"});",
 									"",
-									"api(pm).testarUsuarioGravado('O usuário continua como estava', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"api(pm).testarGravado('O usuário continua como estava', '/usuarios/' + pm.collectionVariables.get('usuarioId'), (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(200);",
 									"    pm.expect(resposta.json()).to.eql({",
 									"        nome: pm.collectionVariables.get('usuarioNome'),",
@@ -580,7 +813,7 @@
 									"    pm.expect(pm.response.json().message).to.eql('Registro excluído com sucesso');",
 									"});",
 									"",
-									"api(pm).testarUsuarioGravado('O usuário não existe mais', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"api(pm).testarGravado('O usuário não existe mais', '/usuarios/' + pm.collectionVariables.get('usuarioId'), (resposta) => {",
 									"    pm.expect(resposta.code).to.eql(400);",
 									"    pm.expect(resposta.json().message).to.eql('Usuário não encontrado');",
 									"});"
@@ -638,15 +871,154 @@
 						"description": "A exclusão é idempotente: responde 200 mesmo sem nada para excluir, e a mensagem diz que nada mudou."
 					},
 					"response": []
+				},
+				{
+					"name": "Não cadastrar com valores inválidos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    email: 'email deve ser um email válido',",
+									"    administrador: \"administrador deve ser 'true' ou 'false'\",",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"email-invalido\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": true\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "Email fora do formato e administrador como booleano: a API só aceita os textos \"true\" e \"false\"."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar com id fora do formato",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, { id: 'id deve ter exatamente 16 caracteres alfanuméricos' });"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/123",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"123"
+							]
+						},
+						"description": "Id malformado tem mensagem própria, diferente da de id inexistente."
+					},
+					"response": []
+				},
+				{
+					"name": "Não excluir usuário com carrinho",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuarioLogado('admin', 'true', () => {",
+									"    api(pm).criarProduto('produto', {}, () => {",
+									"        api(pm).criarUsuarioLogado('cliente', 'false', () => api(pm).criarCarrinho());",
+									"    });",
+									"});"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Não é permitido excluir usuário com carrinho cadastrado',",
+									"    idCarrinho: pm.collectionVariables.get('carrinhoId'),",
+									"});",
+									"",
+									"api(pm).testarGravado('O usuário continua cadastrado', '/usuarios/' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json().email).to.eql(pm.collectionVariables.get('clienteEmail'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{clienteId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{clienteId}}"
+							]
+						},
+						"description": "Regra de negócio: quem tem compra em aberto não pode ser excluído."
+					},
+					"response": []
 				}
 			]
 		},
 		{
-			"name": "Limpeza",
-			"description": "Fica por último: apaga tudo o que os testes criaram.",
+			"name": "Produtos",
+			"description": "CRUD de /produtos. Cada teste recebe um administrador logado, um produto próprio (preço 100, estoque 10) e dados inéditos para cadastrar.",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta: {{adminToken}}, {{produtoId}}, {{produtoNome}}... e dados",
+							"// inéditos para cadastrar ({{novoProdutoNome}}, {{novoProdutoDescricao}}).",
+							"api(pm).criarUsuarioLogado('admin', 'true', () => api(pm).criarProduto('produto'));",
+							"",
+							"const novo = api(pm).novoProduto();",
+							"pm.collectionVariables.set('novoProdutoNome', novo.nome);",
+							"pm.collectionVariables.set('novoProdutoDescricao', novo.descricao);"
+						]
+					}
+				}
+			],
 			"item": [
 				{
-					"name": "Apagar os usuários criados",
+					"name": "Listar produtos",
 					"event": [
 						{
 							"listen": "test",
@@ -655,32 +1027,2311 @@
 								"exec": [
 									"pm.test('Status 200', () => pm.response.to.have.status(200));",
 									"",
-									"const ids = JSON.parse(pm.collectionVariables.get('usuariosCriados') || '[]');",
+									"api(pm).testarContrato('produtos');",
 									"",
-									"pm.test('Nenhum usuário criado pelos testes sobrou', (done) => {",
-									"    let pendentes = ids.length;",
+									"const corpo = pm.response.json();",
+									"pm.test('A quantidade bate com o tamanho da lista', () => {",
+									"    pm.expect(corpo.quantidade).to.eql(corpo.produtos.length);",
+									"});",
 									"",
-									"    const conferir = () => {",
-									"        api(pm).enviar('GET', '/usuarios', null, (erro, resposta) => {",
+									"pm.test('A lista inclui o produto recém-criado', () => {",
+									"    pm.expect(corpo.produtos.map((produto) => produto._id)).to.include(pm.collectionVariables.get('produtoId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Rota pública: não precisa de token."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar produtos por nome",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('produtos');",
+									"",
+									"pm.test('Devolve só o produto daquele nome', () => {",
+									"    const corpo = pm.response.json();",
+									"    pm.expect(corpo.quantidade).to.eql(1);",
+									"    pm.expect(corpo.produtos[0]._id).to.eql(pm.collectionVariables.get('produtoId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos?nome={{produtoNome}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							],
+							"query": [
+								{
+									"key": "nome",
+									"value": "{{produtoNome}}"
+								}
+							]
+						},
+						"description": "O nome é único, então o filtro devolve exatamente um produto."
+					},
+					"response": []
+				},
+				{
+					"name": "Não filtrar por preço inválido",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, { preco: 'preco deve ser um número' });"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos?preco=abc",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							],
+							"query": [
+								{
+									"key": "preco",
+									"value": "abc"
+								}
+							]
+						},
+						"description": "O filtro também valida o tipo."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar produto por id",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('produto');",
+									"",
+									"pm.test('Devolve os dados do produto pedido', () => {",
+									"    pm.expect(pm.response.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Devolve exatamente o produto pedido."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar produto inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Produto não encontrado');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Como em usuários, o Swagger documenta 400, não 404."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar produto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
+									"        preco: 250,",
+									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
+									"        quantidade: 7,",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Caminho feliz, conferindo com um GET o que ficou gravado."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar com os valores mínimos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
+									"        preco: 1,",
+									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
+									"        quantidade: 0,",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 1,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 0\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Valor-limite: preço 1 e estoque 0 são os menores aceitos."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar com os valores máximos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
+									"        preco: 9007199254740991,",
+									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
+									"        quantidade: 9007199254740991,",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 9007199254740991,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 9007199254740991\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Valor-limite: 9007199254740991 é o maior inteiro que o JavaScript representa sem perder precisão."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar abaixo do mínimo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    preco: 'preco deve ser um número positivo',",
+									"    quantidade: 'quantidade deve ser maior ou igual a 0',",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 0,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": -1\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Valor-limite: um a menos que o mínimo em cada campo."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar acima do máximo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    preco: 'preco não pode ser maior que 9007199254740991',",
+									"    quantidade: 'quantidade não pode ser maior que 9007199254740991',",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 9007199254740992,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 9007199254740992\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Valor-limite: um a mais que o máximo em cada campo."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar com número quebrado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    preco: 'preco deve ser um inteiro',",
+									"    quantidade: 'quantidade deve ser um inteiro',",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 1.5,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 1.5\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Preço e quantidade são inteiros."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar produto sem os campos obrigatórios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    nome: 'nome é obrigatório',",
+									"    preco: 'preco é obrigatório',",
+									"    descricao: 'descricao é obrigatório',",
+									"    quantidade: 'quantidade é obrigatório',",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Aponta os quatro campos de uma vez."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar com nome já usado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Já existe produto com esse nome');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{produtoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Regra de negócio: o nome do produto é único."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar sem token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Sem autenticação. Confere também que nada foi gravado."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar com token inválido",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "Bearer token-invalido"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Token que a API não emitiu."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar como usuário comum",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuarioLogado('cliente', 'false');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(403, 'Rota exclusiva para administradores');",
+									"",
+									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Autenticado, mas sem permissão: 403, e não 401."
+					},
+					"response": []
+				},
+				{
+					"name": "Editar produto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro alterado com sucesso');",
+									"",
+									"api(pm).testarGravado('A edição foi gravada', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
+									"        preco: 250,",
+									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
+									"        quantidade: 7,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Troca todos os campos e confere com um GET que a edição foi gravada."
+					},
+					"response": []
+				},
+				{
+					"name": "Editar produto inexistente cadastra um novo",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.test('O id é gerado pela API, não o da URL', () => {",
+									"    pm.expect(_id).to.not.eql(pm.collectionVariables.get('idInexistente'));",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
+									"        preco: 250,",
+									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
+									"        quantidade: 7,",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Comportamento documentado, igual ao de usuários: cadastra com um id gerado pela API."
+					},
+					"response": []
+				},
+				{
+					"name": "Não editar para um nome já usado",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarProduto('outroProduto');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Já existe produto com esse nome');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{outroProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "A unicidade do nome vale também na edição."
+					},
+					"response": []
+				},
+				{
+					"name": "Não editar sem token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Sem autenticação, o produto não muda."
+					},
+					"response": []
+				},
+				{
+					"name": "Não editar como usuário comum",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuarioLogado('cliente', 'false');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(403, 'Rota exclusiva para administradores');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 250,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 7\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Sem permissão, o produto não muda."
+					},
+					"response": []
+				},
+				{
+					"name": "Excluir produto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarGravado('O produto não existe mais', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(400);",
+									"    pm.expect(resposta.json().message).to.eql('Produto não encontrado');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Exclui e confirma com um GET que o produto não existe mais."
+					},
+					"response": []
+				},
+				{
+					"name": "Excluir produto inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Nenhum registro excluído');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Responde 200 mesmo sem nada para excluir, e a mensagem diz que nada mudou."
+					},
+					"response": []
+				},
+				{
+					"name": "Não excluir sem token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Sem autenticação, o produto continua lá."
+					},
+					"response": []
+				},
+				{
+					"name": "Não excluir como usuário comum",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuarioLogado('cliente', 'false');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(403, 'Rota exclusiva para administradores');",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('produtoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('produtoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('produtoDescricao'),",
+									"        quantidade: 10,",
+									"        _id: pm.collectionVariables.get('produtoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Sem permissão, o produto continua lá."
+					},
+					"response": []
+				},
+				{
+					"name": "Não excluir produto que está em carrinho",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuarioLogado('cliente', 'false', () => api(pm).criarCarrinho());"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Não é permitido excluir produto que faz parte de carrinho',",
+									"    idCarrinhos: [pm.collectionVariables.get('carrinhoId')],",
+									"});",
+									"",
+									"// 8, e não 10: o carrinho reservou 2 unidades.",
+									"api(pm).testarEstoque('produto', 8);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{produtoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{produtoId}}"
+							]
+						},
+						"description": "Regra de negócio. O Swagger documenta o campo como idCarrinho, mas a API responde idCarrinhos: o teste segue a API."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Carrinhos",
+			"description": "/carrinhos. Cada teste recebe um cliente logado e sem carrinho, e dois produtos: produto (preço 100, estoque 10) e outroProduto (preço 30, estoque 5).",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta. Um passo chama o outro porque o produto depende do administrador.",
+							"api(pm).criarUsuarioLogado('admin', 'true', () => {",
+							"    api(pm).criarProduto('produto');",
+							"    api(pm).criarProduto('outroProduto', { preco: 30, quantidade: 5 });",
+							"});",
+							"api(pm).criarUsuarioLogado('cliente', 'false');"
+						]
+					}
+				}
+			],
+			"item": [
+				{
+					"name": "Listar carrinhos",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('carrinhos');",
+									"",
+									"const corpo = pm.response.json();",
+									"pm.test('A quantidade bate com o tamanho da lista', () => {",
+									"    pm.expect(corpo.quantidade).to.eql(corpo.carrinhos.length);",
+									"});",
+									"",
+									"pm.test('A lista inclui o carrinho recém-criado', () => {",
+									"    pm.expect(corpo.carrinhos.map((carrinho) => carrinho._id)).to.include(pm.collectionVariables.get('carrinhoId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Rota pública: não precisa de token."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar carrinhos por usuário",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('carrinhos');",
+									"",
+									"pm.test('Devolve só o carrinho daquele usuário', () => {",
+									"    const corpo = pm.response.json();",
+									"    pm.expect(corpo.quantidade).to.eql(1);",
+									"    pm.expect(corpo.carrinhos[0]._id).to.eql(pm.collectionVariables.get('carrinhoId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos?idUsuario={{clienteId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							],
+							"query": [
+								{
+									"key": "idUsuario",
+									"value": "{{clienteId}}"
+								}
+							]
+						},
+						"description": "Cada usuário tem no máximo um carrinho."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar carrinho por id",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('carrinho');",
+									"",
+									"pm.test('Devolve os dados do carrinho pedido', () => {",
+									"    pm.expect(pm.response.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('produtoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('clienteId'),",
+									"        _id: pm.collectionVariables.get('carrinhoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/{{carrinhoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"{{carrinhoId}}"
+							]
+						},
+						"description": "Devolve exatamente o carrinho pedido."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar carrinho inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Carrinho não encontrado');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Como nos outros recursos, 400 e não 404."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar carrinho com dois produtos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"api(pm).testarGravado('O carrinho foi gravado com os totais calculados', '/carrinhos/' + _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [",
+									"            { idProduto: pm.collectionVariables.get('produtoId'), quantidade: 2, precoUnitario: 100 },",
+									"            { idProduto: pm.collectionVariables.get('outroProdutoId'), quantidade: 3, precoUnitario: 30 },",
+									"        ],",
+									"        precoTotal: 290,",
+									"        quantidadeTotal: 5,",
+									"        idUsuario: pm.collectionVariables.get('clienteId'),",
+									"        _id: _id,",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 8);",
+									"api(pm).testarEstoque('outroProduto', 2);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 2 },\n    { \"idProduto\": \"{{outroProdutoId}}\", \"quantidade\": 3 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "A API calcula os totais e baixa o estoque: 2 x 100 + 3 x 30 = 290."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar carrinho com todo o estoque",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"api(pm).testarEstoque('produto', 0);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 10 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Valor-limite: a quantidade pedida é igual à disponível."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho acima do estoque",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Produto não possui quantidade suficiente',",
+									"    item: { idProduto: pm.collectionVariables.get('produtoId'), quantidade: 11, quantidadeEstoque: 10, index: 0 },",
+									"});",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 10);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 11 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Valor-limite: uma unidade a mais que o disponível. O estoque não pode mudar."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho com quantidade zero",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    'produtos[0].quantidade': 'produtos[0].quantidade deve ser um número positivo',",
+									"});",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 0 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Valor-limite: a menor quantidade aceita é 1."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho vazio",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, { produtos: 'produtos deve ter pelo menos 1 item' });",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": []\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "A lista de produtos precisa de pelo menos um item."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho com produto repetido",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Não é permitido possuir produto duplicado',",
+									"    idProdutosDuplicados: [pm.collectionVariables.get('produtoId')],",
+									"});",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 10);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 1 },\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 2 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "O mesmo produto em duas linhas é recusado: o certo é somar a quantidade."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho com produto inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Produto não encontrado',",
+									"    item: { idProduto: pm.collectionVariables.get('idInexistente'), quantidade: 1, index: 1 },",
+									"});",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 10);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 1 },\n    { \"idProduto\": \"{{idInexistente}}\", \"quantidade\": 1 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "O primeiro produto é válido de propósito: a recusa do segundo não pode deixar o estoque do primeiro baixado."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar um segundo carrinho",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Não é permitido ter mais de 1 carrinho');",
+									"",
+									"api(pm).testarGravado('O primeiro carrinho continua como estava', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json().quantidade).to.eql(1);",
+									"    pm.expect(resposta.json().carrinhos[0]).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('produtoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('clienteId'),",
+									"        _id: pm.collectionVariables.get('carrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('outroProduto', 5);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{outroProdutoId}}\", \"quantidade\": 1 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Regra de negócio: um carrinho por usuário. O primeiro não pode mudar."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar carrinho sem token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarEstoque('produto', 10);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{produtoId}}\", \"quantidade\": 1 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Sem autenticação, nem o estoque muda."
+					},
+					"response": []
+				},
+				{
+					"name": "Concluir compra",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 8);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/concluir-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"concluir-compra"
+							]
+						},
+						"description": "O carrinho some e o estoque continua baixado: os produtos foram vendidos."
+					},
+					"response": []
+				},
+				{
+					"name": "Cancelar compra",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso. Estoque dos produtos reabastecido');",
+									"",
+									"api(pm).testarGravado('O cliente ficou sem carrinho', '/carrinhos?idUsuario=' + pm.collectionVariables.get('clienteId'), (resposta) => {",
+									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, carrinhos: [] });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 10);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/cancelar-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"cancelar-compra"
+							]
+						},
+						"description": "O carrinho some e os produtos voltam ao estoque. É o que diferencia cancelar de concluir."
+					},
+					"response": []
+				},
+				{
+					"name": "Concluir compra sem ter carrinho",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Não foi encontrado carrinho para esse usuário');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/concluir-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"concluir-compra"
+							]
+						},
+						"description": "Responde 200, e a mensagem diz que não havia carrinho."
+					},
+					"response": []
+				},
+				{
+					"name": "Cancelar compra sem ter carrinho",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Não foi encontrado carrinho para esse usuário');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{clienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/cancelar-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"cancelar-compra"
+							]
+						},
+						"description": "Responde 200, e a mensagem diz que não havia carrinho."
+					},
+					"response": []
+				},
+				{
+					"name": "Não concluir compra sem token",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O carrinho continua como estava', '/carrinhos/' + pm.collectionVariables.get('carrinhoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('produtoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('clienteId'),",
+									"        _id: pm.collectionVariables.get('carrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 8);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/concluir-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"concluir-compra"
+							]
+						},
+						"description": "Sem autenticação, o carrinho e o estoque continuam como estavam."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cancelar compra sem token",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarCarrinho();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');",
+									"",
+									"api(pm).testarGravado('O carrinho continua como estava', '/carrinhos/' + pm.collectionVariables.get('carrinhoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('produtoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('clienteId'),",
+									"        _id: pm.collectionVariables.get('carrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('produto', 8);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/cancelar-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"cancelar-compra"
+							]
+						},
+						"description": "Sem autenticação, o carrinho e o estoque continuam como estavam."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Limpeza",
+			"description": "Fica por último: apaga tudo o que os testes criaram.",
+			"item": [
+				{
+					"name": "Apagar o que os testes criaram",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Só administrador exclui produto, e o de um teste anterior pode já ter sido apagado.",
+									"// Este também entra na lista de usuários criados.",
+									"api(pm).criarUsuarioLogado('admin', 'true');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"const registrados = (nomeDaLista) => JSON.parse(pm.collectionVariables.get(nomeDaLista) || '[]');",
+									"const usuarios = registrados('usuariosCriados');",
+									"const produtos = registrados('produtosCriados');",
+									"const tokens = registrados('tokensComCarrinho');",
+									"const adminToken = pm.collectionVariables.get('adminToken');",
+									"",
+									"// Envia um DELETE por item e chama `depois` quando todos terminarem. Parte já foi excluída pelos",
+									"// próprios testes: a API responde 200 do mesmo jeito. Quem diz se deu certo é a conferência no fim.",
+									"const apagarTodos = (itens, requisicao, depois) => {",
+									"    let pendentes = itens.length;",
+									"    if (pendentes === 0) return depois();",
+									"    itens.forEach((item) => {",
+									"        const { caminho, token } = requisicao(item);",
+									"        api(pm).enviar('DELETE', caminho, { token }, () => {",
+									"            pendentes -= 1;",
+									"            if (pendentes === 0) depois();",
+									"        });",
+									"    });",
+									"};",
+									"",
+									"pm.test('Nada do que os testes criaram sobrou', (done) => {",
+									"    const conferir = (recursos) => {",
+									"        if (recursos.length === 0) {",
+									"            ['usuariosCriados', 'produtosCriados', 'tokensComCarrinho'].forEach((nome) => pm.collectionVariables.unset(nome));",
+									"            return done();",
+									"        }",
+									"        const [{ nome, sobrou }, ...restantes] = recursos;",
+									"        api(pm).enviar('GET', '/' + nome, {}, (erro, resposta) => {",
 									"            try {",
 									"                pm.expect(erro).to.equal(null);",
-									"                const sobraram = resposta.json().usuarios.filter((usuario) => ids.includes(usuario._id));",
-									"                pm.expect(sobraram).to.eql([]);",
-									"                pm.collectionVariables.unset('usuariosCriados');",
-									"                done();",
+									"                pm.expect(resposta.json()[nome].filter(sobrou), nome + ' que sobraram').to.eql([]);",
 									"            } catch (falha) {",
-									"                done(falha);",
+									"                return done(falha);",
 									"            }",
+									"            conferir(restantes);",
 									"        });",
 									"    };",
 									"",
-									"    if (pendentes === 0) return conferir();",
-									"",
-									"    // Parte já foi excluída pelos próprios testes: a API responde 200 do mesmo jeito.",
-									"    ids.forEach((id) => api(pm).enviar('DELETE', '/usuarios/' + id, null, () => {",
-									"        pendentes -= 1;",
-									"        if (pendentes === 0) conferir();",
-									"    }));",
+									"    apagarTodos(tokens, (token) => ({ caminho: '/carrinhos/cancelar-compra', token }), () => {",
+									"        apagarTodos(produtos, (id) => ({ caminho: '/produtos/' + id, token: adminToken }), () => {",
+									"            apagarTodos(usuarios, (id) => ({ caminho: '/usuarios/' + id }), () => {",
+									"                conferir([",
+									"                    { nome: 'carrinhos', sobrou: (carrinho) => usuarios.includes(carrinho.idUsuario) },",
+									"                    { nome: 'produtos', sobrou: (produto) => produtos.includes(produto._id) },",
+									"                    { nome: 'usuarios', sobrou: (usuario) => usuarios.includes(usuario._id) },",
+									"                ]);",
+									"            });",
+									"        });",
+									"    });",
 									"});"
 								]
 							}
@@ -698,7 +3349,7 @@
 								"usuarios"
 							]
 						},
-						"description": "O GET lista o que existe na API. O script apaga os usuários registrados durante a execução e confirma que nenhum sobrou."
+						"description": "O script apaga o que foi registrado durante a execução e confirma que nada sobrou. A ordem importa: a API não exclui produto nem usuário que esteja em carrinho."
 					},
 					"response": []
 				}
@@ -730,24 +3381,76 @@
 					"    pm.execution.skipRequest();",
 					"}",
 					"",
-					"// 2. Funções compartilhadas. Sem const/let de propósito: assim `api` fica visível nos outros",
+					"// 2. Contratos (JSON Schema) das respostas. Tipos e limites vêm do Swagger da versão em uso.",
+					"//    O Swagger não marca campo obrigatório nas respostas, então aceitaria até {}. Aqui todo campo é",
+					"//    obrigatório e campo a mais reprova: assim, um campo que some ou muda de nome quebra o teste.",
+					"const texto = { type: 'string', minLength: 1 };",
+					"const id = { type: 'string', pattern: '^[a-zA-Z0-9]{16}$' };",
+					"const inteiro = (minimum) => ({ type: 'integer', minimum, maximum: Number.MAX_SAFE_INTEGER });",
+					"const objeto = (properties) => ({ type: 'object', required: Object.keys(properties), additionalProperties: false, properties });",
+					"const lista = (nome, items) => objeto({ quantidade: inteiro(0), [nome]: { type: 'array', items } });",
+					"",
+					"const usuario = objeto({",
+					"    nome: texto,",
+					"    email: { type: 'string', format: 'email' },",
+					"    password: texto,",
+					"    administrador: { enum: ['true', 'false'] },",
+					"    _id: id,",
+					"});",
+					"const produto = objeto({ nome: texto, preco: inteiro(1), descricao: texto, quantidade: inteiro(0), _id: id });",
+					"const carrinho = objeto({",
+					"    produtos: {",
+					"        type: 'array',",
+					"        minItems: 1,",
+					"        items: objeto({ idProduto: id, quantidade: inteiro(1), precoUnitario: inteiro(1) }),",
+					"    },",
+					"    precoTotal: inteiro(1),",
+					"    quantidadeTotal: inteiro(1),",
+					"    idUsuario: id,",
+					"    _id: id,",
+					"});",
+					"const contratos = {",
+					"    usuario,",
+					"    produto,",
+					"    carrinho,",
+					"    usuarios: lista('usuarios', usuario),",
+					"    produtos: lista('produtos', produto),",
+					"    carrinhos: lista('carrinhos', carrinho),",
+					"    cadastro: objeto({ message: texto, _id: id }),",
+					"    login: objeto({ message: texto, authorization: { type: 'string', pattern: '^Bearer .+' } }),",
+					"};",
+					"",
+					"// 3. Funções compartilhadas. Sem const/let de propósito: assim `api` fica visível nos outros",
 					"//    scripts da mesma requisição (pasta e teste). É o jeito de não copiar código entre requisições.",
 					"//    Chame sempre como api(pm): cada script tem o próprio `pm`. Com o `pm` deste script, que já",
 					"//    terminou, as requisições se perderiam e os testes sumiriam do relatório sem falhar.",
 					"api = (pm) => {",
+					"    const variaveis = pm.collectionVariables;",
+					"    const guardar = (prefixo, campos) => {",
+					"        Object.entries(campos).forEach(([campo, valor]) => variaveis.set(prefixo + campo, valor));",
+					"    };",
+					"    // Sem isto, se a preparação falhar, o teste usaria em silêncio os dados do teste anterior.",
+					"    const esquecer = (prefixo, campos) => campos.forEach((campo) => variaveis.unset(prefixo + campo));",
+					"",
 					"    const ajudantes = {",
 					"        // Dados únicos por chamada: duas execuções seguidas (ou simultâneas) não colidem no email.",
 					"        // example.com é reservado para testes (RFC 2606): nunca é o email de alguém.",
 					"        novoUsuario: (administrador = 'true') => {",
-					"            const id = pm.variables.replaceIn('{{$guid}}');",
-					"            return { nome: 'QA ' + id, email: 'qa-' + id + '@example.com', password: 'senha-' + id, administrador };",
+					"            const unico = pm.variables.replaceIn('{{$guid}}');",
+					"            return { nome: 'QA ' + unico, email: 'qa-' + unico + '@example.com', password: 'senha-' + unico, administrador };",
+					"        },",
+					"",
+					"        novoProduto: (campos = {}) => {",
+					"            const unico = pm.variables.replaceIn('{{$guid}}');",
+					"            return { nome: 'Produto ' + unico, preco: 100, descricao: 'Descrição ' + unico, quantidade: 10, ...campos };",
 					"        },",
 					"",
 					"        // Erro lançado no callback seria engolido pelo Newman: aqui ele vira um teste que falha.",
-					"        enviar: (method, caminho, corpo, callback) => {",
-					"            const requisicao = { url: pm.variables.get('baseUrl') + caminho, method };",
+					"        enviar: (method, caminho, { corpo, token } = {}, callback) => {",
+					"            const requisicao = { url: pm.variables.get('baseUrl') + caminho, method, header: {} };",
+					"            if (token) requisicao.header.Authorization = token;",
 					"            if (corpo) {",
-					"                requisicao.header = { 'Content-Type': 'application/json' };",
+					"                requisicao.header['Content-Type'] = 'application/json';",
 					"                requisicao.body = { mode: 'raw', raw: JSON.stringify(corpo) };",
 					"            }",
 					"            pm.sendRequest(requisicao, (erro, resposta) => {",
@@ -761,40 +3464,95 @@
 					"            });",
 					"        },",
 					"",
-					"        // Anota o que foi criado. A requisição \"Limpeza\" apaga tudo no fim.",
-					"        registrarParaLimpeza: (id) => {",
-					"            const ids = JSON.parse(pm.collectionVariables.get('usuariosCriados') || '[]');",
-					"            pm.collectionVariables.set('usuariosCriados', JSON.stringify([...ids, id]));",
+					"        // Anota o que foi criado. A pasta \"Limpeza\" apaga tudo no fim.",
+					"        // Listas: usuariosCriados, produtosCriados e tokensComCarrinho (só o dono cancela o carrinho).",
+					"        registrarParaLimpeza: (nomeDaLista, valor) => {",
+					"            const registrados = JSON.parse(variaveis.get(nomeDaLista) || '[]');",
+					"            variaveis.set(nomeDaLista, JSON.stringify([...registrados, valor]));",
 					"        },",
 					"",
-					"        // Cria um usuário de apoio e guarda os dados em <prefixo>Id, <prefixo>Nome, <prefixo>Email...",
-					"        criarUsuario: (prefixo) => {",
-					"            // Sem isto, se o cadastro falhar, o teste usaria em silêncio o usuário do teste anterior.",
-					"            ['Id', 'Nome', 'Email', 'Senha'].forEach((campo) => pm.collectionVariables.unset(prefixo + campo));",
+					"        // --- Preparação: dados de apoio, guardados em variáveis com prefixo (usuarioId, usuarioEmail...) ---",
+					"        // Cada passo chama o próximo em `depois`, porque um depende da resposta do outro.",
 					"",
-					"            const usuario = ajudantes.novoUsuario();",
-					"            ajudantes.enviar('POST', '/usuarios', usuario, (erro, resposta) => {",
-					"                if (erro || resposta.code !== 201) {",
-					"                    // Vira teste que falha: um throw aqui, dentro do callback, seria engolido.",
-					"                    pm.test('Preparação: criar usuário de apoio', () => {",
+					"        preparar: (method, caminho, opcoes, depois) => {",
+					"            ajudantes.enviar(method, caminho, opcoes, (erro, resposta) => {",
+					"                if (erro || ![200, 201].includes(resposta.code)) {",
+					"                    pm.test('Preparação: ' + method + ' ' + caminho, () => {",
 					"                        pm.expect.fail(String(erro || resposta.text()));",
 					"                    });",
 					"                    return;",
 					"                }",
-					"                const id = resposta.json()._id;",
-					"                ajudantes.registrarParaLimpeza(id);",
-					"                pm.collectionVariables.set(prefixo + 'Id', id);",
-					"                pm.collectionVariables.set(prefixo + 'Nome', usuario.nome);",
-					"                pm.collectionVariables.set(prefixo + 'Email', usuario.email);",
-					"                pm.collectionVariables.set(prefixo + 'Senha', usuario.password);",
+					"                depois(resposta.json());",
+					"            });",
+					"        },",
+					"",
+					"        criarUsuario: (prefixo, administrador = 'true', depois = () => {}) => {",
+					"            esquecer(prefixo, ['Id', 'Nome', 'Email', 'Senha', 'Token']);",
+					"            const corpo = ajudantes.novoUsuario(administrador);",
+					"            ajudantes.preparar('POST', '/usuarios', { corpo }, ({ _id }) => {",
+					"                ajudantes.registrarParaLimpeza('usuariosCriados', _id);",
+					"                guardar(prefixo, { Id: _id, Nome: corpo.nome, Email: corpo.email, Senha: corpo.password });",
+					"                depois();",
+					"            });",
+					"        },",
+					"",
+					"        // Cria o usuário e faz login: o token fica em <prefixo>Token.",
+					"        criarUsuarioLogado: (prefixo, administrador, depois = () => {}) => {",
+					"            ajudantes.criarUsuario(prefixo, administrador, () => {",
+					"                const corpo = { email: variaveis.get(prefixo + 'Email'), password: variaveis.get(prefixo + 'Senha') };",
+					"                ajudantes.preparar('POST', '/login', { corpo }, ({ authorization }) => {",
+					"                    guardar(prefixo, { Token: authorization });",
+					"                    depois();",
+					"                });",
+					"            });",
+					"        },",
+					"",
+					"        // Só administrador cadastra produto: crie antes o usuário \"admin\" com criarUsuarioLogado.",
+					"        criarProduto: (prefixo, campos, depois = () => {}) => {",
+					"            esquecer(prefixo, ['Id', 'Nome', 'Descricao']);",
+					"            const corpo = ajudantes.novoProduto(campos);",
+					"            ajudantes.preparar('POST', '/produtos', { corpo, token: variaveis.get('adminToken') }, ({ _id }) => {",
+					"                ajudantes.registrarParaLimpeza('produtosCriados', _id);",
+					"                guardar(prefixo, { Id: _id, Nome: corpo.nome, Descricao: corpo.descricao });",
+					"                depois();",
+					"            });",
+					"        },",
+					"",
+					"        // Carrinho do usuário \"cliente\" com 2 unidades de \"produto\".",
+					"        criarCarrinho: (depois = () => {}) => {",
+					"            esquecer('carrinho', ['Id']);",
+					"            const token = variaveis.get('clienteToken');",
+					"            const corpo = { produtos: [{ idProduto: variaveis.get('produtoId'), quantidade: 2 }] };",
+					"            ajudantes.preparar('POST', '/carrinhos', { corpo, token }, ({ _id }) => {",
+					"                ajudantes.registrarParaLimpeza('tokensComCarrinho', token);",
+					"                guardar('carrinho', { Id: _id });",
+					"                depois();",
+					"            });",
+					"        },",
+					"",
+					"        // --- Verificações ---",
+					"",
+					"        // Status e corpo exatos. Texto vira { message: texto }.",
+					"        testarResposta: (status, corpo) => {",
+					"            const esperado = typeof corpo === 'string' ? { message: corpo } : corpo;",
+					"            const nome = esperado.message ? 'Mensagem: ' + esperado.message : 'Aponta o erro em: ' + Object.keys(esperado).join(', ');",
+					"            pm.test('Status ' + status, () => pm.response.to.have.status(status));",
+					"            pm.test(nome, () => pm.expect(pm.response.json()).to.eql(esperado));",
+					"        },",
+					"",
+					"        testarContrato: (nome) => {",
+					"            pm.test('Contrato: ' + nome, () => {",
+					"                // Sem esta linha, um nome digitado errado não validaria nada.",
+					"                if (!contratos[nome]) throw new Error('Contrato inexistente: ' + nome);",
+					"                pm.response.to.have.jsonSchema(contratos[nome]);",
 					"            });",
 					"        },",
 					"",
 					"        // Confere o estado gravado com um GET. O try/catch leva o erro do callback ao done:",
 					"        // sem ele, a falha não apareceria neste teste.",
-					"        testarUsuarioGravado: (nomeDoTeste, id, verificar) => {",
+					"        testarGravado: (nomeDoTeste, caminho, verificar) => {",
 					"            pm.test(nomeDoTeste, (done) => {",
-					"                ajudantes.enviar('GET', '/usuarios/' + id, null, (erro, resposta) => {",
+					"                ajudantes.enviar('GET', caminho, {}, (erro, resposta) => {",
 					"                    try {",
 					"                        pm.expect(erro).to.equal(null);",
 					"                        verificar(resposta);",
@@ -803,6 +3561,13 @@
 					"                        done(falha);",
 					"                    }",
 					"                });",
+					"            });",
+					"        },",
+					"",
+					"        testarEstoque: (prefixo, esperado) => {",
+					"            ajudantes.testarGravado('Estoque de \"' + prefixo + '\": ' + esperado, '/produtos/' + variaveis.get(prefixo + 'Id'), (resposta) => {",
+					"                pm.expect(resposta.code).to.eql(200);",
+					"                pm.expect(resposta.json().quantidade).to.eql(esperado);",
 					"            });",
 					"        },",
 					"    };",
@@ -818,9 +3583,12 @@
 				"exec": [
 					"// Roda depois de TODA requisição, antes do teste específico dela.",
 					"",
-					"// Registra para limpeza qualquer usuário criado, mesmo que o teste dele falhe em seguida.",
-					"if (pm.response.code === 201 && pm.request.url.getPath().startsWith('/usuarios')) {",
-					"    api(pm).registrarParaLimpeza(pm.response.json()._id);",
+					"// Registra para limpeza tudo o que foi criado, mesmo que o teste falhe em seguida.",
+					"if (pm.response.code === 201) {",
+					"    const recurso = pm.request.url.getPath().split('/')[1];",
+					"    if (recurso === 'usuarios') api(pm).registrarParaLimpeza('usuariosCriados', pm.response.json()._id);",
+					"    if (recurso === 'produtos') api(pm).registrarParaLimpeza('produtosCriados', pm.response.json()._id);",
+					"    if (recurso === 'carrinhos') api(pm).registrarParaLimpeza('tokensComCarrinho', pm.request.headers.get('Authorization'));",
 					"}",
 					"",
 					"pm.test('Responde em JSON', () => {",

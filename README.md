@@ -14,7 +14,7 @@ o pipeline quebra junto.
   container, local e no CI, então os testes nunca tocam na instância pública.
 - [Restful-Booker](https://restful-booker.herokuapp.com), uma API com bugs de propósito, para a caça a bugs (Fase 4).
 
-🚧 **Em construção:** a Fase 1 está pronta. Veja o [roadmap](#roadmap).
+🚧 **Em construção:** as Fases 1 e 2 estão prontas, com 66 casos em todos os recursos do ServeRest. Veja o [roadmap](#roadmap).
 
 ## Arquitetura
 
@@ -40,7 +40,12 @@ flowchart LR
    e a pasta **Limpeza** apaga tudo e confirma que nada sobrou.
 4. **O contrato documentado manda.** O ServeRest responde `400` para id inexistente, onde o comum seria `404`.
    O Swagger documenta `400`, então é isso que o teste espera.
-5. **Teste que nunca falhou não prova nada.** Coloquei um proxy entre o Newman e a API para simular regressões:
+5. **O formato também é contrato.** Um JSON Schema confere tipos, limites e nomes dos campos nas respostas de sucesso
+   que trazem dados. Um campo que some, muda de tipo ou aparece a mais quebra o teste, mesmo em registros que o teste
+   não criou.
+6. **Recusar não basta: nada pode ter mudado.** Depois de um 401, 403 ou 400 que poderia alterar dados, um `GET`
+   confere que o produto, o carrinho ou o estoque continuam iguais.
+7. **Teste que nunca falhou não prova nada.** Coloquei um proxy entre o Newman e a API para simular regressões:
 
    | Bug simulado | Quem pegou |
    |---|---|
@@ -48,13 +53,27 @@ flowchart LR
    | `DELETE` responde 200 mas não apaga | "O usuário não existe mais" e a Limpeza |
    | API aceita email duplicado | "Não cadastrar com email já usado" |
    | Filtro por email ignorado | "Devolve só o usuário daquele email" |
+   | Usuário comum recebe 403, mas o produto é gravado | "O produto não foi cadastrado" |
+   | Cancelar a compra não devolve o estoque | "Estoque de "produto": 10" |
+   | Carrinho recusado mesmo assim baixa o estoque | os quatro casos que conferem o estoque após a recusa |
+   | `preco` vira texto na lista de produtos | "Contrato: produtos" |
 
    Nos dois primeiros, a resposta da edição e da exclusão continuava perfeita. Quem mostrou que nada tinha mudado
-   foi o `GET` de conferência.
+   foi o `GET` de conferência. Nos casos do 403 e do estoque também: a resposta estava certa, e o efeito, errado.
 
 ## Matriz de casos
 
 Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro do tempo máximo do ambiente.
+
+### Login
+
+| Caso | Requisição | Tipo | Esperado |
+|---|---|---|---|
+| Login com sucesso | `POST /login` | positivo | 200, o token dá acesso a uma rota protegida |
+| Não entrar com senha errada | `POST /login` | negativo | 401, "Email e/ou senha inválidos" |
+| Não entrar com email não cadastrado | `POST /login` | negativo | 401, a mesma mensagem da senha errada |
+| Não entrar sem os campos obrigatórios | `POST /login` | negativo | 400, aponta os dois campos |
+| Não entrar com valores inválidos | `POST /login` | negativo | 400, aponta os dois campos |
 
 ### Usuários
 
@@ -73,8 +92,64 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Editar para email já usado | `PUT /usuarios/:id` | negativo | 400, usuário continua como estava |
 | Excluir usuário | `DELETE /usuarios/:id` | positivo | 200, usuário não existe mais |
 | Excluir id inexistente | `DELETE /usuarios/:id` | alternativo | 200, "Nenhum registro excluído" |
+| Não cadastrar com valores inválidos | `POST /usuarios` | negativo | 400, aponta email e administrador |
+| Buscar com id fora do formato | `GET /usuarios/:id` | negativo | 400, pede 16 caracteres alfanuméricos |
+| Não excluir usuário com carrinho | `DELETE /usuarios/:id` | negativo | 400, usuário continua cadastrado |
 
-Login, produtos, carrinhos, valores-limite e JSON Schema entram na Fase 2.
+### Produtos
+
+| Caso | Requisição | Tipo | Esperado |
+|---|---|---|---|
+| Listar produtos | `GET /produtos` | positivo | 200, quantidade bate com a lista, inclui o recém-criado |
+| Filtrar produtos por nome | `GET /produtos?nome=` | positivo | 200, só aquele produto |
+| Não filtrar por preço inválido | `GET /produtos?preco=` | negativo | 400, "preco deve ser um número" |
+| Buscar produto por id | `GET /produtos/:id` | positivo | 200, dados exatos |
+| Buscar produto inexistente | `GET /produtos/:id` | negativo | 400, "Produto não encontrado" |
+| Cadastrar produto | `POST /produtos` | positivo | 201, gravado com os dados enviados |
+| Cadastrar com os valores mínimos | `POST /produtos` | limite | 201, preço 1 e estoque 0 |
+| Cadastrar com os valores máximos | `POST /produtos` | limite | 201, 9007199254740991 nos dois campos |
+| Não cadastrar abaixo do mínimo | `POST /produtos` | limite | 400, preço 0 e estoque -1, nada gravado |
+| Não cadastrar acima do máximo | `POST /produtos` | limite | 400, nada gravado |
+| Não cadastrar com número quebrado | `POST /produtos` | negativo | 400, nada gravado |
+| Não cadastrar produto sem os campos obrigatórios | `POST /produtos` | negativo | 400, aponta os quatro campos |
+| Não cadastrar com nome já usado | `POST /produtos` | negativo | 400, o produto existente não muda |
+| Não cadastrar sem token | `POST /produtos` | negativo | 401, nada gravado |
+| Não cadastrar com token inválido | `POST /produtos` | negativo | 401, nada gravado |
+| Não cadastrar como usuário comum | `POST /produtos` | negativo | 403, nada gravado |
+| Editar produto | `PUT /produtos/:id` | positivo | 200, edição gravada |
+| Editar produto inexistente cadastra um novo | `PUT /produtos/:id` | alternativo | 201, cadastra com um id novo |
+| Não editar para um nome já usado | `PUT /produtos/:id` | negativo | 400, produto continua como estava |
+| Não editar sem token | `PUT /produtos/:id` | negativo | 401, produto continua como estava |
+| Não editar como usuário comum | `PUT /produtos/:id` | negativo | 403, produto continua como estava |
+| Excluir produto | `DELETE /produtos/:id` | positivo | 200, produto não existe mais |
+| Excluir produto inexistente | `DELETE /produtos/:id` | alternativo | 200, "Nenhum registro excluído" |
+| Não excluir sem token | `DELETE /produtos/:id` | negativo | 401, produto continua como estava |
+| Não excluir como usuário comum | `DELETE /produtos/:id` | negativo | 403, produto continua como estava |
+| Não excluir produto que está em carrinho | `DELETE /produtos/:id` | negativo | 400, aponta o carrinho, estoque não muda |
+
+### Carrinhos
+
+| Caso | Requisição | Tipo | Esperado |
+|---|---|---|---|
+| Listar carrinhos | `GET /carrinhos` | positivo | 200, quantidade bate com a lista, inclui o recém-criado |
+| Filtrar carrinhos por usuário | `GET /carrinhos?idUsuario=` | positivo | 200, só o carrinho daquele usuário |
+| Buscar carrinho por id | `GET /carrinhos/:id` | positivo | 200, dados exatos |
+| Buscar carrinho inexistente | `GET /carrinhos/:id` | negativo | 400, "Carrinho não encontrado" |
+| Cadastrar carrinho com dois produtos | `POST /carrinhos` | positivo | 201, totais calculados, estoque baixado |
+| Cadastrar carrinho com todo o estoque | `POST /carrinhos` | limite | 201, estoque zerado |
+| Não cadastrar carrinho acima do estoque | `POST /carrinhos` | limite | 400, estoque não muda |
+| Não cadastrar carrinho com quantidade zero | `POST /carrinhos` | limite | 400, sem carrinho |
+| Não cadastrar carrinho vazio | `POST /carrinhos` | negativo | 400, sem carrinho |
+| Não cadastrar carrinho com produto repetido | `POST /carrinhos` | negativo | 400, estoque não muda |
+| Não cadastrar carrinho com produto inexistente | `POST /carrinhos` | negativo | 400, o estoque do produto válido não muda |
+| Não cadastrar um segundo carrinho | `POST /carrinhos` | negativo | 400, o primeiro não muda |
+| Não cadastrar carrinho sem token | `POST /carrinhos` | negativo | 401, estoque não muda |
+| Concluir compra | `DELETE /carrinhos/concluir-compra` | positivo | 200, carrinho some, estoque continua baixado |
+| Cancelar compra | `DELETE /carrinhos/cancelar-compra` | positivo | 200, carrinho some, estoque volta |
+| Concluir compra sem ter carrinho | `DELETE /carrinhos/concluir-compra` | alternativo | 200, avisa que não havia carrinho |
+| Cancelar compra sem ter carrinho | `DELETE /carrinhos/cancelar-compra` | alternativo | 200, avisa que não havia carrinho |
+| Não concluir compra sem token | `DELETE /carrinhos/concluir-compra` | negativo | 401, carrinho e estoque não mudam |
+| Não cancelar compra sem token | `DELETE /carrinhos/cancelar-compra` | negativo | 401, carrinho e estoque não mudam |
 
 ## Como rodar
 
@@ -84,7 +159,7 @@ Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: 
 npm install
 npm run app:up          # sobe o ServeRest em http://localhost:3100
 npm test                # roda a collection e gera reports/serverest.html
-npm run test:usuarios   # só a pasta Usuários
+npm run test:login      # só uma pasta: test:login, test:usuarios, test:produtos ou test:carrinhos
 npm run test:ordem      # embaralha a ordem dos testes
 npm run validar         # confere a collection sem subir a API
 npm run app:down
@@ -143,12 +218,25 @@ própria collection contra um container local.
 - **Trava contra alvo remoto.** Se o `baseUrl` ou a URL da requisição não for local, ela não sai e a execução falha.
   Falhar é essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
 
+### Contratos (JSON Schema)
+
+- **Os tipos e limites vêm do Swagger da versão em uso**, que está dentro da imagem do ServeRest.
+- **Mas os schemas são mais rígidos que o Swagger.** Ele não marca nenhum campo de resposta como obrigatório, então,
+  copiado como está, aceitaria até `{}`. Aqui todo campo é obrigatório e campo a mais reprova. O custo é que um campo
+  novo na API quebra o teste. Aceito, porque a versão da API é fixa: só muda quando eu atualizar a imagem.
+- **Ficam no pre-request da collection**, num lugar só. O teste chama `api(pm).testarContrato('produto')`, e um nome
+  que não existe falha em vez de passar sem validar nada.
+- **Erros não usam schema.** A mensagem faz parte da regra, então o teste compara o corpo exato.
+
+**Divergência encontrada:** ao excluir um produto que está em carrinho, o Swagger documenta o campo `idCarrinho`, e a
+API 3.8.0 responde `idCarrinhos`. O teste segue o que a API responde, e a descrição dele registra a diferença.
+
 ### Variáveis e ambientes
 
 | Escopo | O que guarda | Exemplo |
 |---|---|---|
 | Ambiente | o que muda conforme **onde** roda | `baseUrl`, `tempoMaximoMs` |
-| Collection | dados criados **durante** a execução | `usuarioId`, `novoEmail` |
+| Collection | dados criados **durante** a execução | `usuarioId`, `adminToken`, `carrinhoId` |
 
 O tempo máximo é maior no CI (2 s, contra 1 s local) porque o runner é compartilhado. Ele pega travamentos, e não
 mede performance: para isso existe o meu projeto de [testes com k6](https://github.com/nxbrv/k6-performance-tests).
@@ -197,7 +285,7 @@ consiga defender cada linha.
 ## Roadmap
 
 - [x] **Fase 1:** fundação, CRUD de usuários e pipeline no PR
-- [ ] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
+- [x] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [ ] **Fase 3:** fluxo de ponta a ponta e testes data-driven
 - [ ] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
 - [ ] **Fase 5:** relatórios no GitHub Pages e análise dos resultados
