@@ -1,0 +1,844 @@
+{
+	"info": {
+		"_postman_id": "b1f0c7de-3a52-4c1e-9d0b-5e7f2a6c8d11",
+		"name": "ServeRest",
+		"description": "Testes de API do ServeRest. Uma pasta por recurso. Veja o README do repositório para a estratégia e a matriz de casos.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Usuários",
+			"description": "CRUD de /usuarios. O pre-request desta pasta cria um usuário novo para cada teste, então eles rodam em qualquer ordem.",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta: cada um recebe o próprio usuário já cadastrado",
+							"// ({{usuarioId}}, {{usuarioEmail}}...) e dados inéditos para cadastrar ({{novoNome}}, {{novoEmail}}...).",
+							"api(pm).criarUsuario('usuario');",
+							"",
+							"const novo = api(pm).novoUsuario();",
+							"pm.collectionVariables.set('novoNome', novo.nome);",
+							"pm.collectionVariables.set('novoEmail', novo.email);",
+							"pm.collectionVariables.set('novaSenha', novo.password);"
+						]
+					}
+				}
+			],
+			"item": [
+				{
+					"name": "Listar usuários",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"const corpo = pm.response.json();",
+									"pm.test('A quantidade bate com o tamanho da lista', () => {",
+									"    pm.expect(corpo.quantidade).to.eql(corpo.usuarios.length);",
+									"});",
+									"",
+									"pm.test('A lista inclui o usuário recém-criado', () => {",
+									"    pm.expect(corpo.usuarios.map((usuario) => usuario._id)).to.include(pm.collectionVariables.get('usuarioId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "A quantidade informada tem que bater com a lista, e o usuário recém-criado tem que aparecer nela."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar usuários por email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Devolve só o usuário daquele email', () => {",
+									"    const corpo = pm.response.json();",
+									"    pm.expect(corpo.quantidade).to.eql(1);",
+									"    pm.expect(corpo.usuarios[0]._id).to.eql(pm.collectionVariables.get('usuarioId'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios?email={{usuarioEmail}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							],
+							"query": [
+								{
+									"key": "email",
+									"value": "{{usuarioEmail}}"
+								}
+							]
+						},
+						"description": "O email é único, então o filtro devolve exatamente um usuário."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar usuário administrador",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
+									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('O usuário foi gravado com os dados enviados', _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoNome'),",
+									"        email: pm.collectionVariables.get('novoEmail'),",
+									"        password: pm.collectionVariables.get('novaSenha'),",
+									"        administrador: 'true',",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{novoEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"true\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "Caminho feliz do cadastro, conferindo com um GET o que ficou gravado."
+					},
+					"response": []
+				},
+				{
+					"name": "Cadastrar usuário comum",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
+									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('O usuário foi gravado como não administrador', _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoNome'),",
+									"        email: pm.collectionVariables.get('novoEmail'),",
+									"        password: pm.collectionVariables.get('novaSenha'),",
+									"        administrador: 'false',",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{novoEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"false\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "O outro valor possível de administrador. A diferença de permissão entra na Fase 2, em produtos."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar com email já usado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"",
+									"pm.test('Mensagem: Este email já está sendo usado', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Este email já está sendo usado');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{usuarioEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"true\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "Regra de negócio: o email é único."
+					},
+					"response": []
+				},
+				{
+					"name": "Não cadastrar sem os campos obrigatórios",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"",
+									"pm.test('Aponta cada campo obrigatório que faltou', () => {",
+									"    pm.expect(pm.response.json()).to.eql({",
+									"        nome: 'nome é obrigatório',",
+									"        email: 'email é obrigatório',",
+									"        password: 'password é obrigatório',",
+									"        administrador: 'administrador é obrigatório',",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "A API aponta todos os campos que faltam de uma vez, não só o primeiro."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar usuário por id",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Devolve os dados do usuário pedido', () => {",
+									"    pm.expect(pm.response.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('usuarioNome'),",
+									"        email: pm.collectionVariables.get('usuarioEmail'),",
+									"        password: pm.collectionVariables.get('usuarioSenha'),",
+									"        administrador: 'true',",
+									"        _id: pm.collectionVariables.get('usuarioId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{usuarioId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{usuarioId}}"
+							]
+						},
+						"description": "Devolve exatamente o usuário pedido."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar id inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"",
+									"pm.test('Mensagem: Usuário não encontrado', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Usuário não encontrado');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "O mais comum em REST seria 404. O Swagger do ServeRest documenta 400, e o teste segue o contrato documentado."
+					},
+					"response": []
+				},
+				{
+					"name": "Editar usuário",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Mensagem: Registro alterado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Registro alterado com sucesso');",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('A edição foi gravada', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoNome'),",
+									"        email: pm.collectionVariables.get('novoEmail'),",
+									"        password: pm.collectionVariables.get('novaSenha'),",
+									"        administrador: 'false',",
+									"        _id: pm.collectionVariables.get('usuarioId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{novoEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"false\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{usuarioId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{usuarioId}}"
+							]
+						},
+						"description": "Troca todos os campos e confere com um GET que a edição foi gravada."
+					},
+					"response": []
+				},
+				{
+					"name": "Editar id inexistente cadastra um usuário",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
+									"});",
+									"",
+									"const { _id } = pm.response.json();",
+									"pm.test('Devolve um _id de 16 caracteres alfanuméricos', () => {",
+									"    pm.expect(_id).to.match(/^[a-zA-Z0-9]{16}$/);",
+									"});",
+									"",
+									"pm.test('O id é gerado pela API, não o da URL', () => {",
+									"    pm.expect(_id).to.not.eql(pm.collectionVariables.get('idInexistente'));",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('O usuário foi gravado com os dados enviados', _id, (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('novoNome'),",
+									"        email: pm.collectionVariables.get('novoEmail'),",
+									"        password: pm.collectionVariables.get('novaSenha'),",
+									"        administrador: 'true',",
+									"        _id: _id,",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{novoEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"true\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Comportamento documentado: se o id não existe, o PUT cadastra. O id enviado é ignorado e a API gera outro."
+					},
+					"response": []
+				},
+				{
+					"name": "Não editar para um email já usado",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).criarUsuario('outro');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"",
+									"pm.test('Mensagem: Este email já está sendo usado', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Este email já está sendo usado');",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('O usuário continua como estava', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('usuarioNome'),",
+									"        email: pm.collectionVariables.get('usuarioEmail'),",
+									"        password: pm.collectionVariables.get('usuarioSenha'),",
+									"        administrador: 'true',",
+									"        _id: pm.collectionVariables.get('usuarioId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"{{outroEmail}}\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": \"false\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{usuarioId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{usuarioId}}"
+							]
+						},
+						"description": "A unicidade do email vale também na edição. Precisa de um segundo usuário, criado no pre-request."
+					},
+					"response": []
+				},
+				{
+					"name": "Excluir usuário",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Mensagem: Registro excluído com sucesso', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Registro excluído com sucesso');",
+									"});",
+									"",
+									"api(pm).testarUsuarioGravado('O usuário não existe mais', pm.collectionVariables.get('usuarioId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(400);",
+									"    pm.expect(resposta.json().message).to.eql('Usuário não encontrado');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{usuarioId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{usuarioId}}"
+							]
+						},
+						"description": "Exclui e confirma com um GET que o usuário não existe mais."
+					},
+					"response": []
+				},
+				{
+					"name": "Excluir id inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"pm.test('Mensagem: Nenhum registro excluído', () => {",
+									"    pm.expect(pm.response.json().message).to.eql('Nenhum registro excluído');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{idInexistente}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "A exclusão é idempotente: responde 200 mesmo sem nada para excluir, e a mensagem diz que nada mudou."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Limpeza",
+			"description": "Fica por último: apaga tudo o que os testes criaram.",
+			"item": [
+				{
+					"name": "Apagar os usuários criados",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"const ids = JSON.parse(pm.collectionVariables.get('usuariosCriados') || '[]');",
+									"",
+									"pm.test('Nenhum usuário criado pelos testes sobrou', (done) => {",
+									"    let pendentes = ids.length;",
+									"",
+									"    const conferir = () => {",
+									"        api(pm).enviar('GET', '/usuarios', null, (erro, resposta) => {",
+									"            try {",
+									"                pm.expect(erro).to.equal(null);",
+									"                const sobraram = resposta.json().usuarios.filter((usuario) => ids.includes(usuario._id));",
+									"                pm.expect(sobraram).to.eql([]);",
+									"                pm.collectionVariables.unset('usuariosCriados');",
+									"                done();",
+									"            } catch (falha) {",
+									"                done(falha);",
+									"            }",
+									"        });",
+									"    };",
+									"",
+									"    if (pendentes === 0) return conferir();",
+									"",
+									"    // Parte já foi excluída pelos próprios testes: a API responde 200 do mesmo jeito.",
+									"    ids.forEach((id) => api(pm).enviar('DELETE', '/usuarios/' + id, null, () => {",
+									"        pendentes -= 1;",
+									"        if (pendentes === 0) conferir();",
+									"    }));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "O GET lista o que existe na API. O script apaga os usuários registrados durante a execução e confirma que nenhum sobrou."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Roda antes de TODA requisição da collection.",
+					"",
+					"// 1. Trava: os testes criam e apagam dados, então só rodam contra o container local.",
+					"//    Confere o baseUrl (usado pelos ajudantes) e a URL desta requisição, que pode não usar o baseUrl.",
+					"//    A regex exige o endereço inteiro: em http://localhost:x@outro-host, \"localhost\" é só o usuário.",
+					"const alvoLocal = /^(https?:\\/\\/)?(localhost|127\\.0\\.0\\.1)(:\\d+)?([/?#]|$)/;",
+					"const alvos = ['{{baseUrl}}', pm.request.url.toString()].map((url) => pm.variables.replaceIn(url));",
+					"const alvoRemoto = alvos.find((url) => !alvoLocal.test(url));",
+					"if (alvoRemoto !== undefined) {",
+					"    // O teste que falha vem antes do skip: pular sem falhar deixaria o pipeline verde sem testar nada.",
+					"    pm.test('O alvo é o container local', () => {",
+					"        // Sem usuário e senha: esta mensagem vai para os relatórios.",
+					"        const semCredenciais = alvoRemoto.replace(/^(https?:\\/\\/)?.*@/, '$1***@');",
+					"        pm.expect.fail('A requisição iria para \"' + semCredenciais + '\". Use o container: npm run app:up');",
+					"    });",
+					"    pm.execution.setNextRequest(null);",
+					"    pm.execution.skipRequest();",
+					"}",
+					"",
+					"// 2. Funções compartilhadas. Sem const/let de propósito: assim `api` fica visível nos outros",
+					"//    scripts da mesma requisição (pasta e teste). É o jeito de não copiar código entre requisições.",
+					"//    Chame sempre como api(pm): cada script tem o próprio `pm`. Com o `pm` deste script, que já",
+					"//    terminou, as requisições se perderiam e os testes sumiriam do relatório sem falhar.",
+					"api = (pm) => {",
+					"    const ajudantes = {",
+					"        // Dados únicos por chamada: duas execuções seguidas (ou simultâneas) não colidem no email.",
+					"        // example.com é reservado para testes (RFC 2606): nunca é o email de alguém.",
+					"        novoUsuario: (administrador = 'true') => {",
+					"            const id = pm.variables.replaceIn('{{$guid}}');",
+					"            return { nome: 'QA ' + id, email: 'qa-' + id + '@example.com', password: 'senha-' + id, administrador };",
+					"        },",
+					"",
+					"        // Erro lançado no callback seria engolido pelo Newman: aqui ele vira um teste que falha.",
+					"        enviar: (method, caminho, corpo, callback) => {",
+					"            const requisicao = { url: pm.variables.get('baseUrl') + caminho, method };",
+					"            if (corpo) {",
+					"                requisicao.header = { 'Content-Type': 'application/json' };",
+					"                requisicao.body = { mode: 'raw', raw: JSON.stringify(corpo) };",
+					"            }",
+					"            pm.sendRequest(requisicao, (erro, resposta) => {",
+					"                try {",
+					"                    callback(erro, resposta);",
+					"                } catch (falha) {",
+					"                    pm.test('Callback de ' + method + ' ' + caminho, () => {",
+					"                        throw falha;",
+					"                    });",
+					"                }",
+					"            });",
+					"        },",
+					"",
+					"        // Anota o que foi criado. A requisição \"Limpeza\" apaga tudo no fim.",
+					"        registrarParaLimpeza: (id) => {",
+					"            const ids = JSON.parse(pm.collectionVariables.get('usuariosCriados') || '[]');",
+					"            pm.collectionVariables.set('usuariosCriados', JSON.stringify([...ids, id]));",
+					"        },",
+					"",
+					"        // Cria um usuário de apoio e guarda os dados em <prefixo>Id, <prefixo>Nome, <prefixo>Email...",
+					"        criarUsuario: (prefixo) => {",
+					"            // Sem isto, se o cadastro falhar, o teste usaria em silêncio o usuário do teste anterior.",
+					"            ['Id', 'Nome', 'Email', 'Senha'].forEach((campo) => pm.collectionVariables.unset(prefixo + campo));",
+					"",
+					"            const usuario = ajudantes.novoUsuario();",
+					"            ajudantes.enviar('POST', '/usuarios', usuario, (erro, resposta) => {",
+					"                if (erro || resposta.code !== 201) {",
+					"                    // Vira teste que falha: um throw aqui, dentro do callback, seria engolido.",
+					"                    pm.test('Preparação: criar usuário de apoio', () => {",
+					"                        pm.expect.fail(String(erro || resposta.text()));",
+					"                    });",
+					"                    return;",
+					"                }",
+					"                const id = resposta.json()._id;",
+					"                ajudantes.registrarParaLimpeza(id);",
+					"                pm.collectionVariables.set(prefixo + 'Id', id);",
+					"                pm.collectionVariables.set(prefixo + 'Nome', usuario.nome);",
+					"                pm.collectionVariables.set(prefixo + 'Email', usuario.email);",
+					"                pm.collectionVariables.set(prefixo + 'Senha', usuario.password);",
+					"            });",
+					"        },",
+					"",
+					"        // Confere o estado gravado com um GET. O try/catch leva o erro do callback ao done:",
+					"        // sem ele, a falha não apareceria neste teste.",
+					"        testarUsuarioGravado: (nomeDoTeste, id, verificar) => {",
+					"            pm.test(nomeDoTeste, (done) => {",
+					"                ajudantes.enviar('GET', '/usuarios/' + id, null, (erro, resposta) => {",
+					"                    try {",
+					"                        pm.expect(erro).to.equal(null);",
+					"                        verificar(resposta);",
+					"                        done();",
+					"                    } catch (falha) {",
+					"                        done(falha);",
+					"                    }",
+					"                });",
+					"            });",
+					"        },",
+					"    };",
+					"    return ajudantes;",
+					"};"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Roda depois de TODA requisição, antes do teste específico dela.",
+					"",
+					"// Registra para limpeza qualquer usuário criado, mesmo que o teste dele falhe em seguida.",
+					"if (pm.response.code === 201 && pm.request.url.getPath().startsWith('/usuarios')) {",
+					"    api(pm).registrarParaLimpeza(pm.response.json()._id);",
+					"}",
+					"",
+					"pm.test('Responde em JSON', () => {",
+					"    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json');",
+					"});",
+					"",
+					"const tempoMaximoMs = Number(pm.environment.get('tempoMaximoMs'));",
+					"pm.test('Responde em menos de ' + tempoMaximoMs + ' ms', () => {",
+					"    pm.expect(pm.response.responseTime).to.be.below(tempoMaximoMs);",
+					"});"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "idInexistente",
+			"value": "0000000000000000"
+		}
+	]
+}

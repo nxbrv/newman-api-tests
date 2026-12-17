@@ -1,0 +1,23 @@
+{
+  "name": "newman-api-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Testes de API com Postman + Newman integrados ao GitHub Actions",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "app:up": "${COMPOSE:-docker compose} up -d serverest && node scripts/aguardar-app.mjs",
+    "app:down": "${COMPOSE:-docker compose} down",
+    "app:logs": "${COMPOSE:-docker compose} logs serverest",
+    "validar": "node scripts/validar-collection.mjs",
+    "test": "npm run test:serverest",
+    "test:serverest": "newman run collections/serverest.postman_collection.json -e environments/${AMBIENTE:-local}.postman_environment.json -r cli,htmlextra,junit --reporter-htmlextra-export reports/serverest.html --reporter-htmlextra-title 'ServeRest: testes de API' --reporter-htmlextra-browserTitle 'ServeRest: testes de API' --reporter-junit-export reports/serverest-junit.xml",
+    "test:usuarios": "npm run test:serverest -- --folder Usuários --folder Limpeza",
+    "test:ordem": "node scripts/ordem-aleatoria.mjs"
+  },
+  "devDependencies": {
+    "newman": "6.2.3",
+    "newman-reporter-htmlextra": "1.23.1"
+  }
+}
