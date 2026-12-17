@@ -44,7 +44,8 @@ flowchart LR
    que trazem dados. Um campo que some, muda de tipo ou aparece a mais quebra o teste, mesmo em registros que o teste
    não criou.
 6. **Recusar não basta: nada pode ter mudado.** Depois de um 401, 403 ou 400 que poderia alterar dados, um `GET`
-   confere que o produto, o carrinho ou o estoque continuam iguais.
+   confere que os dados continuam iguais. Para duplicados, a busca é pelo nome ou email, porque por id o registro a mais
+   não apareceria.
 7. **Teste que nunca falhou não prova nada.** Coloquei um proxy entre o Newman e a API para simular regressões:
 
    | Bug simulado | Quem pegou |
@@ -55,7 +56,7 @@ flowchart LR
    | Filtro por email ignorado | "Devolve só o usuário daquele email" |
    | Usuário comum recebe 403, mas o produto é gravado | "O produto não foi cadastrado" |
    | Cancelar a compra não devolve o estoque | "Estoque de "produto": 10" |
-   | Carrinho recusado mesmo assim baixa o estoque | os quatro casos que conferem o estoque após a recusa |
+   | Carrinho recusado com 400 mesmo assim baixa o estoque | os quatro casos de recusa com 400 que conferem o estoque |
    | `preco` vira texto na lista de produtos | "Contrato: produtos" |
 
    Nos dois primeiros, a resposta da edição e da exclusão continuava perfeita. Quem mostrou que nada tinha mudado
@@ -83,8 +84,8 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Filtrar por email | `GET /usuarios?email=` | positivo | 200, só aquele usuário |
 | Cadastrar administrador | `POST /usuarios` | positivo | 201, gravado com os dados enviados |
 | Cadastrar usuário comum | `POST /usuarios` | positivo | 201, gravado como não administrador |
-| Cadastrar com email já usado | `POST /usuarios` | negativo | 400, "Este email já está sendo usado" |
-| Cadastrar sem os campos obrigatórios | `POST /usuarios` | negativo | 400, aponta os quatro campos |
+| Cadastrar com email já usado | `POST /usuarios` | negativo | 400, só existe o usuário original |
+| Cadastrar sem os campos obrigatórios | `POST /usuarios` | negativo | 400, aponta os quatro campos, nada gravado |
 | Buscar por id | `GET /usuarios/:id` | positivo | 200, dados exatos |
 | Buscar id inexistente | `GET /usuarios/:id` | negativo | 400, "Usuário não encontrado" |
 | Editar usuário | `PUT /usuarios/:id` | positivo | 200, edição gravada |
@@ -92,7 +93,7 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Editar para email já usado | `PUT /usuarios/:id` | negativo | 400, usuário continua como estava |
 | Excluir usuário | `DELETE /usuarios/:id` | positivo | 200, usuário não existe mais |
 | Excluir id inexistente | `DELETE /usuarios/:id` | alternativo | 200, "Nenhum registro excluído" |
-| Não cadastrar com valores inválidos | `POST /usuarios` | negativo | 400, aponta email e administrador |
+| Não cadastrar com valores inválidos | `POST /usuarios` | negativo | 400, aponta email e administrador, nada gravado |
 | Buscar com id fora do formato | `GET /usuarios/:id` | negativo | 400, pede 16 caracteres alfanuméricos |
 | Não excluir usuário com carrinho | `DELETE /usuarios/:id` | negativo | 400, usuário continua cadastrado |
 
@@ -111,8 +112,8 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Não cadastrar abaixo do mínimo | `POST /produtos` | limite | 400, preço 0 e estoque -1, nada gravado |
 | Não cadastrar acima do máximo | `POST /produtos` | limite | 400, nada gravado |
 | Não cadastrar com número quebrado | `POST /produtos` | negativo | 400, nada gravado |
-| Não cadastrar produto sem os campos obrigatórios | `POST /produtos` | negativo | 400, aponta os quatro campos |
-| Não cadastrar com nome já usado | `POST /produtos` | negativo | 400, o produto existente não muda |
+| Não cadastrar produto sem os campos obrigatórios | `POST /produtos` | negativo | 400, aponta os quatro campos, nada gravado |
+| Não cadastrar com nome já usado | `POST /produtos` | negativo | 400, só existe o produto original |
 | Não cadastrar sem token | `POST /produtos` | negativo | 401, nada gravado |
 | Não cadastrar com token inválido | `POST /produtos` | negativo | 401, nada gravado |
 | Não cadastrar como usuário comum | `POST /produtos` | negativo | 403, nada gravado |

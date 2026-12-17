@@ -60,8 +60,8 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
     "Carrinhos" recebe também `clienteToken` e `outroProdutoId`.
   - Requisição: só as verificações daquele caso.
 - Todo teste é independente da ordem. Nunca use dados deixados por outro teste nem o usuário padrão da API.
-- Tudo o que é criado entra em `usuariosCriados`, `produtosCriados` ou `tokensComCarrinho`, e a pasta **Limpeza**
-  (sempre a última) apaga, nesta ordem: carrinhos, produtos, usuários.
+- Usuário e produto criados entram em `usuariosCriados` e `produtosCriados`. A pasta **Limpeza** (sempre a última) apaga,
+  nesta ordem: carrinhos (os dos usuários criados), produtos, usuários.
 - Quem altera dados, ou é recusado ao tentar, confere o estado com `api(pm).testarGravado(...)` ou `testarEstoque(...)`,
   não só a resposta.
 - Resposta de sucesso com dados: `testarContrato(nome)`. Recusa: `testarResposta(status, corpo)`, com o corpo exato.
