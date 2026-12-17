@@ -13,7 +13,10 @@
     "validar": "node scripts/validar-collection.mjs",
     "test": "npm run test:serverest",
     "test:serverest": "newman run collections/serverest.postman_collection.json -e environments/${AMBIENTE:-local}.postman_environment.json -r cli,htmlextra,junit --reporter-htmlextra-export reports/serverest.html --reporter-htmlextra-title 'ServeRest: testes de API' --reporter-htmlextra-browserTitle 'ServeRest: testes de API' --reporter-junit-export reports/serverest-junit.xml",
+    "test:login": "npm run test:serverest -- --folder Login --folder Limpeza",
     "test:usuarios": "npm run test:serverest -- --folder Usuários --folder Limpeza",
+    "test:produtos": "npm run test:serverest -- --folder Produtos --folder Limpeza",
+    "test:carrinhos": "npm run test:serverest -- --folder Carrinhos --folder Limpeza",
     "test:ordem": "node scripts/ordem-aleatoria.mjs"
   },
   "devDependencies": {
