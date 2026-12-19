@@ -93,7 +93,9 @@ for (const [script, caminho, excecao] of comandos) {
 
 // Cada teste da pasta Bugs é um bug do catálogo, com issue aberta, e vice-versa. É o que liga o teste à issue.
 const catalogo = ler('data/bugs-restful-booker.json');
-const testesDeBug = ler('collections/restful-booker.postman_collection.json').item.find(({ name }) => name === 'Bugs').item;
+const pastaBugs = ler('collections/restful-booker.postman_collection.json').item.find(({ name }) => name === 'Bugs');
+if (!pastaBugs) erros.push('collections/restful-booker.postman_collection.json: falta a pasta Bugs, que o test:bugs roda');
+const testesDeBug = pastaBugs?.item ?? [];
 const ids = new Set();
 for (const { id, issue, severidade } of catalogo) {
   const local = `data/bugs-restful-booker.json: ${id}`;

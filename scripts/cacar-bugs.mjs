@@ -78,8 +78,10 @@ newman
         if (error.test === undefined) problemas.push(`${source?.name}: erro de execução: ${error.message}`);
       }
       for (const [requisicao, testes] of porRequisicao) {
+        // Fora dos RB-NN (a Limpeza), qualquer falha é problema: falhar só é o esperado num teste de bug.
+        const ehDeBug = requisicao.startsWith('RB-');
         for (const { teste, erro: falha } of testes) {
-          if (falha && ehDaExecucao(teste)) problemas.push(`${requisicao}: ${teste}: ${falha.message}`);
+          if (falha && (!ehDeBug || ehDaExecucao(teste))) problemas.push(`${requisicao}: ${teste}: ${falha.message}`);
         }
         if (requisicao.startsWith('RB-') && !catalogo.some(({ id }) => requisicao.startsWith(`${id} `))) {
           problemas.push(`${requisicao}: não está no catálogo (data/bugs-restful-booker.json)`);

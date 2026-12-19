@@ -217,6 +217,7 @@
 								"type": "text/javascript",
 								"exec": [
 									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reserva');",
 									"const esperada = api(pm).reservaEsperada('reserva', { firstname: pm.collectionVariables.get('novoNome') });",
 									"pm.test('Devolve a reserva alterada', () => pm.expect(pm.response.json()).to.eql(esperada));",
 									"api(pm).testarReserva('A alteração foi gravada', pm.collectionVariables.get('reservaId'), esperada);"
@@ -866,6 +867,7 @@
 								"type": "text/javascript",
 								"exec": [
 									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reserva');",
 									"const esperada = api(pm).reservaEsperada('reserva', { totalprice: 999 });",
 									"pm.test('Muda só o preço', () => pm.expect(pm.response.json()).to.eql(esperada));",
 									"api(pm).testarReserva('A alteração foi gravada', pm.collectionVariables.get('reservaId'), esperada);"

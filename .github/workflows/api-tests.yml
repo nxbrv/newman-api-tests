@@ -159,6 +159,11 @@ jobs:
       - name: Caçar os bugs conhecidos
         run: npm run test:bugs
 
+      # O job só fica vermelho em mudança ou problema de execução: é quando o log da API ajuda.
+      - name: Log do Restful-Booker
+        if: failure()
+        run: npm run app:logs
+
       - name: Salvar relatórios
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
