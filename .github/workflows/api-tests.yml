@@ -1,6 +1,7 @@
 # Testes de API: rodam em todo PR.
 # - ServeRest e Restful-Booker (regressão): quebram o pipeline.
 # - Restful-Booker, caça a bugs (exploratório): mostra quais bugs conhecidos continuam lá, sem quebrar o PR.
+# - Página de relatórios: montada em todo PR (artifact), publicada no GitHub Pages só a partir da main.
 name: API Tests (Newman)
 
 on:
@@ -171,3 +172,57 @@ jobs:
           name: restful-booker-bugs
           path: reports/
           retention-days: 14
+
+  pagina:
+    name: Página de relatórios
+    # Roda mesmo com falha nos testes: é justamente quando o relatório mais importa.
+    needs: [serverest, restful-booker, restful-booker-bugs]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Na main, uma execução por vez: cada uma lê o histórico publicado e acrescenta a sua linha.
+    concurrency:
+      group: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && 'pagina-main' || format('pagina-{0}', github.run_id) }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Os relatórios dos três jobs, juntos em reports/ (os nomes dos arquivos não se repetem entre eles).
+      - uses: actions/download-artifact@v8
+        with:
+          path: reports
+          merge-multiple: true
+
+      # Só a main acrescenta ao histórico publicado. Num PR, a página é uma prévia sem histórico.
+      - name: Montar a página
+        env:
+          HISTORICO_URL: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && format('https://{0}.github.io/{1}/historico.json', github.repository_owner, github.event.repository.name) || '' }}
+        run: node scripts/montar-pagina.mjs
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+  publicar:
+    name: Publicar no GitHub Pages
+    needs: pagina
+    if: ${{ !cancelled() && needs.pagina.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # Só este job pode publicar: o resto do workflow continua só com leitura.
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5

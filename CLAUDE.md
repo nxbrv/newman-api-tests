@@ -59,6 +59,7 @@ npm run test:booker      # regressão do Restful-Booker
 npm run test:bugs        # pasta Bugs, comparada com o catálogo (sai 0 quando todos os bugs conhecidos reproduzem)
 npm run test:ordem       # ordem aleatória (repetir: SEMENTE=123 npm run test:ordem); test:booker:ordem no Restful-Booker
 npm run validar          # sintaxe e convenções das collections e do catálogo, sem subir as APIs
+node scripts/montar-pagina.mjs  # monta site/ (página do GitHub Pages) a partir de reports/
 npm run app:down
 ```
 
@@ -119,6 +120,11 @@ e `npm run test:bugs`. Teste novo precisa ser visto **falhando** uma vez (mude o
   - **Restful-Booker**: sobe a API → regressão → ordem aleatória → check JUnit + artifact `restful-booker-reports`.
   - **Restful-Booker — caça a bugs**: `continue-on-error`. Roda `test:bugs`, publica a tabela no resumo da execução e
     o artifact `restful-booker-bugs`. Fica vermelho só quando algo muda em relação ao catálogo.
+  - **Página de relatórios**: depois dos três, mesmo com falha. Junta os artifacts e roda `montar-pagina.mjs`.
+    Na `main`, lê o `historico.json` publicado e acrescenta a execução.
+  - **Publicar no GitHub Pages**: só na `main` (o ambiente `github-pages` também só aceita a `main`).
+- Página: https://nxbrv.github.io/newman-api-tests/. Suíte sem relatório nunca aparece como sucesso, e falha ao ler o
+  histórico interrompe a publicação (404 é a primeira publicação).
 
 ## Fluxo de trabalho
 
@@ -130,4 +136,4 @@ Uma branch `feat/fase-N-...` por fase, com PR. O autor revisa e faz o merge. O C
 - [x] Fase 2: cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [x] Fase 3: fluxo de ponta a ponta e testes data-driven
 - [x] Fase 4: Restful-Booker, caça a bugs, issues e job exploratório
-- [ ] Fase 5: relatórios no GitHub Pages e análise no README
+- [x] Fase 5: relatórios no GitHub Pages e análise no README
