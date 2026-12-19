@@ -200,6 +200,8 @@ jobs:
       # Só a main acrescenta ao histórico publicado. Num PR, a página é uma prévia sem histórico.
       - name: Montar a página
         env:
+          # Num PR, o github.sha é um commit de merge temporário: a página aponta para o commit da branch.
+          COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           HISTORICO_URL: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && format('https://{0}.github.io/{1}/historico.json', github.repository_owner, github.event.repository.name) || '' }}
         run: node scripts/montar-pagina.mjs
 

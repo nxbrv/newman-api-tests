@@ -60,7 +60,7 @@ const { historico, publicado } = await lerHistorico(process.env.HISTORICO_URL).c
   process.exit(1);
 });
 
-const sha = process.env.GITHUB_SHA;
+const sha = process.env.COMMIT_SHA || process.env.GITHUB_SHA;
 const execucao = {
   data: new Date().toISOString(),
   commit: sha?.slice(0, 7),
