@@ -14,7 +14,8 @@ o pipeline quebra junto.
   container, local e no CI, então os testes nunca tocam na instância pública.
 - [Restful-Booker](https://restful-booker.herokuapp.com), uma API com bugs de propósito, para a caça a bugs (Fase 4).
 
-🚧 **Em construção:** as Fases 1 e 2 estão prontas, com 66 casos em todos os recursos do ServeRest. Veja o [roadmap](#roadmap).
+🚧 **Em construção:** as Fases 1 a 3 estão prontas: 59 casos isolados, um fluxo de compra de 15 passos e
+54 linhas de validação de campos. Veja o [roadmap](#roadmap).
 
 ## Arquitetura
 
@@ -23,11 +24,13 @@ flowchart LR
     PR[Pull Request / push / manual] --> V[Validar a collection]
     V --> UP[Subir o ServeRest: compose]
     UP --> T[Newman: collection]
-    T --> O[Newman: ordem aleatória]
+    T --> D[Newman: orientado a dados]
+    D --> O[Newman: ordem aleatória]
     T -. requisições .-> S[(ServeRest :3100)]
+    D -. requisições .-> S
     O -. requisições .-> S
-    T --> J[JUnit: check no PR]
-    T --> H[htmlextra: artifact]
+    T & D --> J[JUnit: check no PR]
+    T & D --> H[htmlextra: artifact]
 ```
 
 ## Estratégia de teste
@@ -36,6 +39,7 @@ flowchart LR
    Depois de cadastrar, editar ou excluir, um `GET` confere o que ficou gravado.
 2. **Cada teste cria os próprios dados.** Nenhum depende do anterior, então uma falha não derruba as seguintes.
    O `npm run test:ordem` prova isso: embaralha as requisições e roda tudo de novo, também no CI.
+   A única exceção é o [fluxo de compra](#fluxo-de-compra), em que a ordem é o próprio teste.
 3. **Tudo o que é criado é apagado.** Cada cadastro é registrado na hora, mesmo que o teste falhe logo depois,
    e a pasta **Limpeza** apaga tudo e confirma que nada sobrou.
 4. **O contrato documentado manda.** O ServeRest responde `400` para id inexistente, onde o comum seria `404`.
@@ -74,7 +78,6 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Não entrar com senha errada | `POST /login` | negativo | 401, "Email e/ou senha inválidos" |
 | Não entrar com email não cadastrado | `POST /login` | negativo | 401, a mesma mensagem da senha errada |
 | Não entrar sem os campos obrigatórios | `POST /login` | negativo | 400, aponta os dois campos |
-| Não entrar com valores inválidos | `POST /login` | negativo | 400, aponta os dois campos |
 
 ### Usuários
 
@@ -93,7 +96,6 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Editar para email já usado | `PUT /usuarios/:id` | negativo | 400, usuário continua como estava |
 | Excluir usuário | `DELETE /usuarios/:id` | positivo | 200, usuário não existe mais |
 | Excluir id inexistente | `DELETE /usuarios/:id` | alternativo | 200, "Nenhum registro excluído" |
-| Não cadastrar com valores inválidos | `POST /usuarios` | negativo | 400, aponta email e administrador, nada gravado |
 | Buscar com id fora do formato | `GET /usuarios/:id` | negativo | 400, pede 16 caracteres alfanuméricos |
 | Não excluir usuário com carrinho | `DELETE /usuarios/:id` | negativo | 400, usuário continua cadastrado |
 
@@ -107,11 +109,6 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Buscar produto por id | `GET /produtos/:id` | positivo | 200, dados exatos |
 | Buscar produto inexistente | `GET /produtos/:id` | negativo | 400, "Produto não encontrado" |
 | Cadastrar produto | `POST /produtos` | positivo | 201, gravado com os dados enviados |
-| Cadastrar com os valores mínimos | `POST /produtos` | limite | 201, preço 1 e estoque 0 |
-| Cadastrar com os valores máximos | `POST /produtos` | limite | 201, 9007199254740991 nos dois campos |
-| Não cadastrar abaixo do mínimo | `POST /produtos` | limite | 400, preço 0 e estoque -1, nada gravado |
-| Não cadastrar acima do máximo | `POST /produtos` | limite | 400, nada gravado |
-| Não cadastrar com número quebrado | `POST /produtos` | negativo | 400, nada gravado |
 | Não cadastrar produto sem os campos obrigatórios | `POST /produtos` | negativo | 400, aponta os quatro campos, nada gravado |
 | Não cadastrar com nome já usado | `POST /produtos` | negativo | 400, só existe o produto original |
 | Não cadastrar sem token | `POST /produtos` | negativo | 401, nada gravado |
@@ -152,6 +149,48 @@ Além das verificações abaixo, toda resposta precisa ser JSON e chegar dentro 
 | Não concluir compra sem token | `DELETE /carrinhos/concluir-compra` | negativo | 401, carrinho e estoque não mudam |
 | Não cancelar compra sem token | `DELETE /carrinhos/cancelar-compra` | negativo | 401, carrinho e estoque não mudam |
 
+### Fluxo de compra
+
+Um administrador e um cliente, do cadastro ao fim da compra. Cada passo usa o que o anterior deixou.
+
+| Passo | Requisição | Esperado |
+|---|---|---|
+| 1. Administrador cria a conta | `POST /usuarios` | 201 |
+| 2. Administrador entra | `POST /login` | 200, token guardado |
+| 3. Administrador cadastra um produto com 5 unidades | `POST /produtos` | 201, estoque 5 |
+| 4. Cliente cria a conta | `POST /usuarios` | 201 |
+| 5. Cliente entra | `POST /login` | 200, token guardado |
+| 6. Cliente encontra o produto pelo nome | `GET /produtos?nome=` | 200, só o produto do administrador |
+| 7. Cliente põe 2 unidades no carrinho | `POST /carrinhos` | 201, total 200, estoque 3 |
+| 8. Administrador não consegue excluir o produto | `DELETE /produtos/:id` | 400, o carrinho trava a exclusão, produto não muda |
+| 9. Administrador aumenta o preço para 150 | `PUT /produtos/:id` | 200, preço novo gravado, o carrinho mantém o de 100 |
+| 10. Cliente cancela a compra | `DELETE /carrinhos/cancelar-compra` | 200, estoque volta a 5 |
+| 11. Cliente põe 3 unidades em outro carrinho | `POST /carrinhos` | 201, total 450 com o preço novo, estoque 2 |
+| 12. Cliente conclui a compra | `DELETE /carrinhos/concluir-compra` | 200, estoque continua em 2 |
+| 13. Administrador exclui o produto | `DELETE /produtos/:id` | 200, agora sem carrinho que impeça |
+| 14. Cliente exclui a conta | `DELETE /usuarios/:id` | 200, conta não existe mais |
+| 15. O token do cliente deixa de valer | `DELETE /carrinhos/cancelar-compra` | 401, o dono não existe mais |
+
+### Validação de campos (orientada a dados)
+
+São 54 linhas em [`data/campos.json`](data/campos.json): 7 de login, 21 de usuários e 26 de produtos. Cada linha parte de um
+corpo válido e troca um campo só:
+
+```json
+{ "recurso": "produtos", "campo": "preco", "caso": "abaixo do mínimo", "valor": 0, "erro": "preco deve ser um número positivo" }
+```
+
+| Classe de valor | Exemplos |
+|---|---|
+| Ausente, vazio ou nulo | sem o campo, `""`, `null` |
+| Tipo errado | número no nome, booleano em `administrador`, texto no preço |
+| Formato inválido | email sem arroba, com dois arrobas, sem domínio completo |
+| Limites | preço 0 e 1, estoque -1 e 0, 9007199254740991 e um a mais |
+| Aceitos | acento e emoji no nome, nome de usuário só com espaços, número enviado como texto |
+
+Recusa precisa trazer a mensagem exata, e um `GET` confere que nada foi gravado. Valor aceito é conferido no registro
+gravado.
+
 ## Como rodar
 
 Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: `COMPOSE="podman compose" npm run app:up`.
@@ -159,8 +198,9 @@ Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: 
 ```bash
 npm install
 npm run app:up          # sobe o ServeRest em http://localhost:3100
-npm test                # roda a collection e gera reports/serverest.html
-npm run test:login      # só uma pasta: test:login, test:usuarios, test:produtos ou test:carrinhos
+npm test                # roda tudo e gera reports/serverest.html e reports/serverest-dados.html
+npm run test:login      # só uma pasta: test:login, test:usuarios, test:produtos, test:carrinhos ou test:fluxo
+npm run test:dados      # só a validação de campos, uma vez por linha de data/campos.json
 npm run test:ordem      # embaralha a ordem dos testes
 npm run validar         # confere a collection sem subir a API
 npm run app:down
@@ -180,12 +220,15 @@ Para explorar no Postman, importe os arquivos de `collections/` e `environments/
 ```
 collections/
 └── serverest.postman_collection.json     # testes: uma pasta por recurso
+data/
+└── campos.json                           # uma linha por caso de validação de campo
 environments/
 ├── local.postman_environment.json        # URL e tempo máximo na minha máquina
 └── ci.postman_environment.json           # os mesmos, no GitHub Actions
 scripts/
 ├── aguardar-app.mjs                      # espera a API responder
 ├── ordem-aleatoria.mjs                   # prova que os testes são independentes
+├── testar-dados.mjs                      # roda a pasta Dados e gera o JUnit dela
 └── validar-collection.mjs                # sintaxe e convenções da collection
 docker-compose.yml                        # ServeRest com versão fixa (local e CI)
 ```
@@ -232,6 +275,22 @@ própria collection contra um container local.
 **Divergência encontrada:** ao excluir um produto que está em carrinho, o Swagger documenta o campo `idCarrinho`, e a
 API 3.8.0 responde `idCarrinhos`. O teste segue o que a API responde, e a descrição dele registra a diferença.
 
+### Fluxo de ponta a ponta
+
+- **Os testes isolados continuam sendo a base.** Eles dizem exatamente o que quebrou. O fluxo cobre o que eles não
+  veem: o efeito de uma ação de um usuário sobre o outro, como o carrinho do cliente travar a exclusão pelo
+  administrador.
+- **Aqui a ordem importa, de propósito.** Por isso o `test:ordem` não embaralha esta pasta. O custo é que um passo que
+  falha derruba os seguintes: a investigação começa pela primeira falha.
+
+### Testes orientados a dados
+
+- **Só onde muda o valor e não a regra.** Validação de campo é sempre a mesma verificação com outro dado, então um caso
+  novo é uma linha no arquivo. Regras de negócio continuam em requisições próprias, com nome e descrição.
+- **JSON, e não CSV.** Em CSV não dá para diferenciar `1`, `"1"`, `null` e campo ausente, e é justamente isso que
+  estes testes verificam.
+- **Um campo por vez.** Com dois campos inválidos, a recusa de um esconderia uma falha na validação do outro.
+
 ### Variáveis e ambientes
 
 | Escopo | O que guarda | Exemplo |
@@ -248,7 +307,7 @@ mede performance: para isso existe o meu projeto de [testes com k6](https://gith
 |---|---|---|
 | `cli` | quem está rodando | terminal e log do job |
 | `junit` | o GitHub | check e resumo no PR |
-| `htmlextra` | quem investiga uma falha | `reports/serverest.html`, artifact no CI |
+| `htmlextra` | quem investiga uma falha | `reports/serverest.html` e `reports/serverest-dados.html`, artifact no CI |
 
 ### Armadilhas do Newman que encontrei
 
@@ -260,6 +319,13 @@ Três jeitos de ter um pipeline verde que não testa nada. O `npm run validar` b
    o ajudante `api(pm).enviar` captura o erro e registra um teste que falha.
 3. **Função compartilhada que usa o `pm` de outro script:** a requisição se perde, e o teste some. Por isso os
    ajudantes recebem o `pm` de quem chama: `api(pm).criarUsuario(...)`.
+
+A quarta não deixa o pipeline verde, mas esconde a falha no check do PR:
+
+4. **O reporter `junit` perde iterações.** Quando os scripts usam `pm.sendRequest`, ele guarda só a última linha do
+   arquivo de dados: com uma linha quebrada no meio, o Newman terminava com erro e o JUnit saía sem nenhuma falha. Por
+   isso o `test:dados` usa o Newman como biblioteca e gera o próprio JUnit, com uma suíte por linha.
+   O script também falha se algum teste esperado de uma linha não rodar.
 
 ## CI/CD
 
@@ -287,6 +353,6 @@ consiga defender cada linha.
 
 - [x] **Fase 1:** fundação, CRUD de usuários e pipeline no PR
 - [x] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
-- [ ] **Fase 3:** fluxo de ponta a ponta e testes data-driven
+- [x] **Fase 3:** fluxo de ponta a ponta e testes data-driven
 - [ ] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
 - [ ] **Fase 5:** relatórios no GitHub Pages e análise dos resultados

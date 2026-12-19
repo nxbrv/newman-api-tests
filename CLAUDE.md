@@ -29,6 +29,8 @@ Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 - `administrador` é string (`'true'`/`'false'`), não booleano.
 - Excluir produto que está em carrinho responde `idCarrinhos`. O Swagger documenta `idCarrinho`.
 - Produto ou usuário que está em carrinho não pode ser excluído (400). Cancelar a compra devolve o estoque, concluir não.
+- O carrinho guarda o preço do momento: mudar o preço do produto não muda o carrinho aberto.
+- Nome de usuário só com espaços é aceito. Nome de produto, não.
 - O token do login vale 10 minutos.
 - O Swagger da versão em uso está na imagem, em `/app/docs/swagger.json`: é a fonte dos tipos e limites dos schemas.
   Ele não marca campo obrigatório nas respostas, e os nossos schemas exigem todos.
@@ -38,8 +40,9 @@ Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 ```bash
 npm install
 npm run app:up           # sobe o ServeRest (com Podman: COMPOSE="podman compose" npm run app:up)
-npm test                 # collection do ServeRest, com relatórios em reports/
-npm run test:usuarios    # só uma pasta (+ Limpeza); também test:login, test:produtos e test:carrinhos
+npm test                 # test:serverest + test:dados, com relatórios em reports/
+npm run test:usuarios    # só uma pasta (+ Limpeza); também test:login, test:produtos, test:carrinhos e test:fluxo
+npm run test:dados       # pasta Dados, uma vez por linha de data/campos.json
 npm run test:ordem       # ordem aleatória (repetir: SEMENTE=123 npm run test:ordem)
 npm run validar          # sintaxe e convenções da collection, sem subir a API
 npm run app:down
@@ -60,6 +63,10 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
     "Carrinhos" recebe também `clienteToken` e `outroProdutoId`.
   - Requisição: só as verificações daquele caso.
 - Todo teste é independente da ordem. Nunca use dados deixados por outro teste nem o usuário padrão da API.
+  A exceção é a pasta **Fluxo de compra**, com variáveis próprias (`fluxo...`). O `test:ordem` não a embaralha.
+- Validação de campo vai em `data/campos.json`, não em requisição nova: sem `valor`, o campo fica ausente; sem `erro`, o
+  valor deve ser aceito; `gravado` é o valor esperado quando a API converte o enviado.
+- Pasta nova entra no `test:serverest` do `package.json`. O `validar` cobra.
 - Usuário e produto criados entram em `usuariosCriados` e `produtosCriados`. A pasta **Limpeza** (sempre a última) apaga,
   nesta ordem: carrinhos (os dos usuários criados), produtos, usuários.
 - Quem altera dados, ou é recusado ao tentar, confere o estado com `api(pm).testarGravado(...)` ou `testarEstoque(...)`,
@@ -79,12 +86,14 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
   requisição se perde e o teste **some** do relatório sem falhar.
 - `api = ...` sem `const` é de propósito: só assim fica visível nos outros scripts da requisição.
 - `pm.execution.skipRequest()` sozinho deixaria o pipeline verde sem testar nada. Registre antes um teste que falha.
+- **O reporter `junit` só guarda a última iteração** quando há `pm.sendRequest` nos scripts. Por isso `test:dados` usa
+  `scripts/testar-dados.mjs`, que gera o próprio JUnit.
 - O `validar` barra as três primeiras armadilhas.
 
 ## CI/CD
 
 - `.github/workflows/api-tests.yml`: PR, push na `main` e manual. Valida a collection → sobe o ServeRest pelo
-  compose → roda os testes → roda em ordem aleatória → check JUnit + artifact `serverest-reports`.
+  compose → roda os testes → roda os orientados a dados → roda em ordem aleatória → check JUnit + artifact `serverest-reports`.
 
 ## Fluxo de trabalho
 
@@ -94,6 +103,6 @@ Uma branch `feat/fase-N-...` por fase, com PR. O autor revisa e faz o merge. O C
 
 - [x] Fase 1: fundação, CRUD de usuários e pipeline no PR
 - [x] Fase 2: cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
-- [ ] Fase 3: fluxo de ponta a ponta e testes data-driven
+- [x] Fase 3: fluxo de ponta a ponta e testes data-driven
 - [ ] Fase 4: Restful-Booker, caça a bugs, issues e job exploratório
 - [ ] Fase 5: relatórios no GitHub Pages e análise no README

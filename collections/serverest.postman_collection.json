@@ -195,47 +195,6 @@
 						"description": "Aponta os dois campos de uma vez."
 					},
 					"response": []
-				},
-				{
-					"name": "Não entrar com valores inválidos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"api(pm).testarResposta(400, {",
-									"    email: 'email deve ser um email válido',",
-									"    password: 'password não pode ficar em branco',",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"email\": \"email-invalido\",\n  \"password\": \"\"\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/login",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"login"
-							]
-						},
-						"description": "Email fora do formato e senha em branco."
-					},
-					"response": []
 				}
 			]
 		},
@@ -876,51 +835,6 @@
 					"response": []
 				},
 				{
-					"name": "Não cadastrar com valores inválidos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"api(pm).testarResposta(400, {",
-									"    email: 'email deve ser um email válido',",
-									"    administrador: \"administrador deve ser 'true' ou 'false'\",",
-									"});",
-									"",
-									"api(pm).testarGravado('O usuário não foi cadastrado', '/usuarios?nome=' + encodeURIComponent(pm.collectionVariables.get('novoNome')), (resposta) => {",
-									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, usuarios: [] });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoNome}}\",\n  \"email\": \"email-invalido\",\n  \"password\": \"{{novaSenha}}\",\n  \"administrador\": true\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/usuarios",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"usuarios"
-							]
-						},
-						"description": "Email fora do formato e administrador como booleano: a API só aceita os textos \"true\" e \"false\"."
-					},
-					"response": []
-				},
-				{
 					"name": "Buscar com id fora do formato",
 					"event": [
 						{
@@ -1272,278 +1186,6 @@
 							]
 						},
 						"description": "Caminho feliz, conferindo com um GET o que ficou gravado."
-					},
-					"response": []
-				},
-				{
-					"name": "Cadastrar com os valores mínimos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"pm.test('Status 201', () => pm.response.to.have.status(201));",
-									"",
-									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
-									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
-									"});",
-									"",
-									"const { _id } = pm.response.json();",
-									"api(pm).testarContrato('cadastro');",
-									"",
-									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
-									"    pm.expect(resposta.code).to.eql(200);",
-									"    pm.expect(resposta.json()).to.eql({",
-									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
-									"        preco: 1,",
-									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
-									"        quantidade: 0,",
-									"        _id: _id,",
-									"    });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "{{adminToken}}"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 1,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 0\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/produtos",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"produtos"
-							]
-						},
-						"description": "Valor-limite: preço 1 e estoque 0 são os menores aceitos."
-					},
-					"response": []
-				},
-				{
-					"name": "Cadastrar com os valores máximos",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"pm.test('Status 201', () => pm.response.to.have.status(201));",
-									"",
-									"pm.test('Mensagem: Cadastro realizado com sucesso', () => {",
-									"    pm.expect(pm.response.json().message).to.eql('Cadastro realizado com sucesso');",
-									"});",
-									"",
-									"const { _id } = pm.response.json();",
-									"api(pm).testarContrato('cadastro');",
-									"",
-									"api(pm).testarGravado('O produto foi gravado com os dados enviados', '/produtos/' + _id, (resposta) => {",
-									"    pm.expect(resposta.code).to.eql(200);",
-									"    pm.expect(resposta.json()).to.eql({",
-									"        nome: pm.collectionVariables.get('novoProdutoNome'),",
-									"        preco: 9007199254740991,",
-									"        descricao: pm.collectionVariables.get('novoProdutoDescricao'),",
-									"        quantidade: 9007199254740991,",
-									"        _id: _id,",
-									"    });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "{{adminToken}}"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 9007199254740991,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 9007199254740991\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/produtos",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"produtos"
-							]
-						},
-						"description": "Valor-limite: 9007199254740991 é o maior inteiro que o JavaScript representa sem perder precisão."
-					},
-					"response": []
-				},
-				{
-					"name": "Não cadastrar abaixo do mínimo",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"api(pm).testarResposta(400, {",
-									"    preco: 'preco deve ser um número positivo',",
-									"    quantidade: 'quantidade deve ser maior ou igual a 0',",
-									"});",
-									"",
-									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
-									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "{{adminToken}}"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 0,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": -1\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/produtos",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"produtos"
-							]
-						},
-						"description": "Valor-limite: um a menos que o mínimo em cada campo."
-					},
-					"response": []
-				},
-				{
-					"name": "Não cadastrar acima do máximo",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"api(pm).testarResposta(400, {",
-									"    preco: 'preco não pode ser maior que 9007199254740991',",
-									"    quantidade: 'quantidade não pode ser maior que 9007199254740991',",
-									"});",
-									"",
-									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
-									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "{{adminToken}}"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 9007199254740992,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 9007199254740992\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/produtos",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"produtos"
-							]
-						},
-						"description": "Valor-limite: um a mais que o máximo em cada campo."
-					},
-					"response": []
-				},
-				{
-					"name": "Não cadastrar com número quebrado",
-					"event": [
-						{
-							"listen": "test",
-							"script": {
-								"type": "text/javascript",
-								"exec": [
-									"api(pm).testarResposta(400, {",
-									"    preco: 'preco deve ser um inteiro',",
-									"    quantidade: 'quantidade deve ser um inteiro',",
-									"});",
-									"",
-									"api(pm).testarGravado('O produto não foi cadastrado', '/produtos?nome=' + encodeURIComponent(pm.collectionVariables.get('novoProdutoNome')), (resposta) => {",
-									"    pm.expect(resposta.json()).to.eql({ quantidade: 0, produtos: [] });",
-									"});"
-								]
-							}
-						}
-					],
-					"request": {
-						"method": "POST",
-						"header": [
-							{
-								"key": "Authorization",
-								"value": "{{adminToken}}"
-							}
-						],
-						"body": {
-							"mode": "raw",
-							"raw": "{\n  \"nome\": \"{{novoProdutoNome}}\",\n  \"preco\": 1.5,\n  \"descricao\": \"{{novoProdutoDescricao}}\",\n  \"quantidade\": 1.5\n}",
-							"options": {
-								"raw": {
-									"language": "json"
-								}
-							}
-						},
-						"url": {
-							"raw": "{{baseUrl}}/produtos",
-							"host": [
-								"{{baseUrl}}"
-							],
-							"path": [
-								"produtos"
-							]
-						},
-						"description": "Preço e quantidade são inteiros."
 					},
 					"response": []
 				},
@@ -3268,6 +2910,818 @@
 							]
 						},
 						"description": "Sem autenticação, o carrinho e o estoque continuam como estavam."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Fluxo de compra",
+			"description": "Um administrador e um cliente, do cadastro ao fim da compra. É a única pasta em que a ordem importa: cada passo usa o que o anterior deixou, e o test:ordem não a embaralha. Se um passo falhar, os seguintes também falham: comece pelo primeiro.",
+			"item": [
+				{
+					"name": "1. Administrador cria a conta",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Sem apagar, um passo que falhasse deixaria os seguintes usarem em silêncio os dados da execução anterior.",
+									"['AdminId', 'AdminToken', 'ClienteId', 'ClienteToken', 'ProdutoId', 'CarrinhoId'].forEach((nome) => {",
+									"    pm.collectionVariables.unset('fluxo' + nome);",
+									"});",
+									"",
+									"['fluxoAdmin', 'fluxoCliente'].forEach((prefixo) => {",
+									"    const { nome, email, password } = api(pm).novoUsuario();",
+									"    pm.collectionVariables.set(prefixo + 'Nome', nome);",
+									"    pm.collectionVariables.set(prefixo + 'Email', email);",
+									"    pm.collectionVariables.set(prefixo + 'Senha', password);",
+									"});",
+									"",
+									"const produto = api(pm).novoProduto();",
+									"pm.collectionVariables.set('fluxoProdutoNome', produto.nome);",
+									"pm.collectionVariables.set('fluxoProdutoDescricao', produto.descricao);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.collectionVariables.set('fluxoAdminId', pm.response.json()._id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{fluxoAdminNome}}\",\n  \"email\": \"{{fluxoAdminEmail}}\",\n  \"password\": \"{{fluxoAdminSenha}}\",\n  \"administrador\": \"true\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "Início do fluxo: gera os dados e apaga os da execução anterior."
+					},
+					"response": []
+				},
+				{
+					"name": "2. Administrador entra",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('login');",
+									"",
+									"pm.collectionVariables.set('fluxoAdminToken', pm.response.json().authorization);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{fluxoAdminEmail}}\",\n  \"password\": \"{{fluxoAdminSenha}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Guarda o token para os próximos passos."
+					},
+					"response": []
+				},
+				{
+					"name": "3. Administrador cadastra um produto com 5 unidades",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.collectionVariables.set('fluxoProdutoId', pm.response.json()._id);",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 5);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoAdminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{fluxoProdutoNome}}\",\n  \"preco\": 100,\n  \"descricao\": \"{{fluxoProdutoDescricao}}\",\n  \"quantidade\": 5\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							]
+						},
+						"description": "Preço 100, estoque 5."
+					},
+					"response": []
+				},
+				{
+					"name": "4. Cliente cria a conta",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.collectionVariables.set('fluxoClienteId', pm.response.json()._id);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{fluxoClienteNome}}\",\n  \"email\": \"{{fluxoClienteEmail}}\",\n  \"password\": \"{{fluxoClienteSenha}}\",\n  \"administrador\": \"false\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/usuarios",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios"
+							]
+						},
+						"description": "Usuário comum, sem permissão de administrador."
+					},
+					"response": []
+				},
+				{
+					"name": "5. Cliente entra",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('login');",
+									"",
+									"pm.collectionVariables.set('fluxoClienteToken', pm.response.json().authorization);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"email\": \"{{fluxoClienteEmail}}\",\n  \"password\": \"{{fluxoClienteSenha}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/login",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"login"
+							]
+						},
+						"description": "Guarda o token do cliente."
+					},
+					"response": []
+				},
+				{
+					"name": "6. Cliente encontra o produto pelo nome",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"api(pm).testarContrato('produtos');",
+									"",
+									"pm.test('A busca devolve o produto do administrador', () => {",
+									"    pm.expect(pm.response.json().produtos.map((produto) => produto._id)).to.eql([pm.collectionVariables.get('fluxoProdutoId')]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/produtos?nome={{fluxoProdutoNome}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos"
+							],
+							"query": [
+								{
+									"key": "nome",
+									"value": "{{fluxoProdutoNome}}"
+								}
+							]
+						},
+						"description": "O que o administrador cadastrou aparece na busca do cliente."
+					},
+					"response": []
+				},
+				{
+					"name": "7. Cliente põe 2 unidades no carrinho",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.collectionVariables.set('fluxoCarrinhoId', pm.response.json()._id);",
+									"",
+									"api(pm).testarGravado('O carrinho tem 2 unidades a 100', '/carrinhos/' + pm.collectionVariables.get('fluxoCarrinhoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('fluxoProdutoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('fluxoClienteId'),",
+									"        _id: pm.collectionVariables.get('fluxoCarrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 3);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoClienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{fluxoProdutoId}}\", \"quantidade\": 2 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "O estoque cai de 5 para 3."
+					},
+					"response": []
+				},
+				{
+					"name": "8. Administrador não consegue excluir o produto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, {",
+									"    message: 'Não é permitido excluir produto que faz parte de carrinho',",
+									"    idCarrinhos: [pm.collectionVariables.get('fluxoCarrinhoId')],",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto continua como estava', '/produtos/' + pm.collectionVariables.get('fluxoProdutoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('fluxoProdutoNome'),",
+									"        preco: 100,",
+									"        descricao: pm.collectionVariables.get('fluxoProdutoDescricao'),",
+									"        quantidade: 3,",
+									"        _id: pm.collectionVariables.get('fluxoProdutoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoAdminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{fluxoProdutoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{fluxoProdutoId}}"
+							]
+						},
+						"description": "O carrinho do cliente trava a exclusão."
+					},
+					"response": []
+				},
+				{
+					"name": "9. Administrador aumenta o preço para 150",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro alterado com sucesso');",
+									"",
+									"api(pm).testarGravado('O carrinho mantém o preço de 100', '/carrinhos/' + pm.collectionVariables.get('fluxoCarrinhoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('fluxoProdutoId'), quantidade: 2, precoUnitario: 100 }],",
+									"        precoTotal: 200,",
+									"        quantidadeTotal: 2,",
+									"        idUsuario: pm.collectionVariables.get('fluxoClienteId'),",
+									"        _id: pm.collectionVariables.get('fluxoCarrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarGravado('O produto ficou com o preço novo', '/produtos/' + pm.collectionVariables.get('fluxoProdutoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        nome: pm.collectionVariables.get('fluxoProdutoNome'),",
+									"        preco: 150,",
+									"        descricao: pm.collectionVariables.get('fluxoProdutoDescricao'),",
+									"        quantidade: 3,",
+									"        _id: pm.collectionVariables.get('fluxoProdutoId'),",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoAdminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"nome\": \"{{fluxoProdutoNome}}\",\n  \"preco\": 150,\n  \"descricao\": \"{{fluxoProdutoDescricao}}\",\n  \"quantidade\": 3\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{fluxoProdutoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{fluxoProdutoId}}"
+							]
+						},
+						"description": "Quem já tinha o produto no carrinho continua com o preço antigo. O Swagger não documenta isso: é o comportamento observado na 3.8.0."
+					},
+					"response": []
+				},
+				{
+					"name": "10. Cliente cancela a compra",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso. Estoque dos produtos reabastecido');",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 5);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoClienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/cancelar-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"cancelar-compra"
+							]
+						},
+						"description": "As 2 unidades voltam: estoque 5."
+					},
+					"response": []
+				},
+				{
+					"name": "11. Cliente põe 3 unidades em outro carrinho",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 201', () => pm.response.to.have.status(201));",
+									"",
+									"api(pm).testarContrato('cadastro');",
+									"",
+									"pm.collectionVariables.set('fluxoCarrinhoId', pm.response.json()._id);",
+									"",
+									"api(pm).testarGravado('O carrinho tem 3 unidades a 150', '/carrinhos/' + pm.collectionVariables.get('fluxoCarrinhoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(200);",
+									"    pm.expect(resposta.json()).to.eql({",
+									"        produtos: [{ idProduto: pm.collectionVariables.get('fluxoProdutoId'), quantidade: 3, precoUnitario: 150 }],",
+									"        precoTotal: 450,",
+									"        quantidadeTotal: 3,",
+									"        idUsuario: pm.collectionVariables.get('fluxoClienteId'),",
+									"        _id: pm.collectionVariables.get('fluxoCarrinhoId'),",
+									"    });",
+									"});",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 2);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoClienteToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"produtos\": [\n    { \"idProduto\": \"{{fluxoProdutoId}}\", \"quantidade\": 3 }\n  ]\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos"
+							]
+						},
+						"description": "Depois de cancelar, o cliente pode abrir outro carrinho, agora com o preço novo."
+					},
+					"response": []
+				},
+				{
+					"name": "12. Cliente conclui a compra",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarEstoque('fluxoProduto', 2);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoClienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/concluir-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"concluir-compra"
+							]
+						},
+						"description": "As 3 unidades foram vendidas: o estoque continua em 2."
+					},
+					"response": []
+				},
+				{
+					"name": "13. Administrador exclui o produto",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarGravado('O produto não existe mais', '/produtos/' + pm.collectionVariables.get('fluxoProdutoId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(400);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoAdminToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/produtos/{{fluxoProdutoId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"produtos",
+								"{{fluxoProdutoId}}"
+							]
+						},
+						"description": "Sem carrinho aberto, a exclusão do passo 8 agora funciona."
+					},
+					"response": []
+				},
+				{
+					"name": "14. Cliente exclui a conta",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(200, 'Registro excluído com sucesso');",
+									"",
+									"api(pm).testarGravado('A conta não existe mais', '/usuarios/' + pm.collectionVariables.get('fluxoClienteId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(400);",
+									"    pm.expect(resposta.json().message).to.eql('Usuário não encontrado');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{baseUrl}}/usuarios/{{fluxoClienteId}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"usuarios",
+								"{{fluxoClienteId}}"
+							]
+						},
+						"description": "Com a compra concluída, nada impede a exclusão."
+					},
+					"response": []
+				},
+				{
+					"name": "15. O token do cliente deixa de valer",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(401, 'Token de acesso ausente, inválido, expirado ou usuário do token não existe mais');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{fluxoClienteToken}}"
+							}
+						],
+						"url": {
+							"raw": "{{baseUrl}}/carrinhos/cancelar-compra",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"carrinhos",
+								"cancelar-compra"
+							]
+						},
+						"description": "O token ainda não venceu, mas o dono não existe mais."
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Dados",
+			"description": "Testes orientados a dados: uma requisição, executada uma vez por linha de data/campos.json. Rode com npm run test:dados. No app do Postman, escolha o arquivo no Runner.",
+			"item": [
+				{
+					"name": "Validar um campo",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Sem arquivo de dados não há o que testar. O teste que falha vem antes do skip, como na trava de alvo local.",
+									"if (!pm.iterationData.has('recurso')) {",
+									"    pm.test('Recebeu o arquivo de dados', () => pm.expect.fail('Rode com: npm run test:dados'));",
+									"    pm.execution.skipRequest();",
+									"}",
+									"",
+									"const linha = pm.iterationData.toObject();",
+									"const { email, password } = api(pm).novoUsuario();",
+									"const corpo = {",
+									"    login: { email, password },",
+									"    usuarios: api(pm).novoUsuario(),",
+									"    produtos: api(pm).novoProduto(),",
+									"}[linha.recurso];",
+									"",
+									"// Linha sem `valor` testa o campo ausente. É diferente de null.",
+									"if ('valor' in linha) corpo[linha.campo] = linha.valor;",
+									"else delete corpo[linha.campo];",
+									"pm.collectionVariables.set('corpo', JSON.stringify(corpo));",
+									"",
+									"// Só /produtos exige administrador. Nas outras rotas, o token é ignorado.",
+									"api(pm).criarUsuarioLogado('admin', 'true');"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const { recurso, campo, caso, erro, gravado } = pm.iterationData.toObject();",
+									"// O caso vai no nome do teste: é o que identifica a linha nos relatórios.",
+									"const titulo = recurso + '.' + campo + ' ' + caso + ': ';",
+									"const enviado = JSON.parse(pm.collectionVariables.get('corpo'));",
+									"",
+									"if (erro) {",
+									"    pm.test(titulo + 'recusa e explica', () => {",
+									"        pm.expect(pm.response.code).to.eql(400);",
+									"        pm.expect(pm.response.json()).to.eql({ [campo]: erro });",
+									"    });",
+									"",
+									"    // Procura por um campo único que não seja o da linha. Login não grava nada.",
+									"    if (recurso !== 'login') {",
+									"        const outroCampo = recurso === 'usuarios' ? 'email' : 'descricao';",
+									"        const chave = campo === 'nome' ? outroCampo : 'nome';",
+									"        api(pm).testarGravado(titulo + 'nada foi gravado', '/' + recurso + '?' + chave + '=' + encodeURIComponent(enviado[chave]), (resposta) => {",
+									"            pm.expect(resposta.json()).to.eql({ quantidade: 0, [recurso]: [] });",
+									"        });",
+									"    }",
+									"} else {",
+									"    pm.test(titulo + 'aceita', () => pm.response.to.have.status(201));",
+									"",
+									"    const { _id } = pm.response.json();",
+									"    // `gravado` só existe quando a API converte o valor enviado.",
+									"    const esperado = { ...enviado, _id };",
+									"    if (gravado !== undefined) esperado[campo] = gravado;",
+									"    api(pm).testarGravado(titulo + 'foi gravado', '/' + recurso + '/' + _id, (resposta) => {",
+									"        pm.expect(resposta.json()).to.eql(esperado);",
+									"    });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Authorization",
+								"value": "{{adminToken}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{{corpo}}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{baseUrl}}/{{recurso}}",
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"{{recurso}}"
+							]
+						},
+						"description": "Parte de um corpo válido e troca um campo só, o da linha. Assim, se a API recusar, o motivo é aquele campo."
 					},
 					"response": []
 				}

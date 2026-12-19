@@ -40,10 +40,16 @@ jobs:
 
       # Mesmo comando e mesmo compose da máquina local, então a versão da API fica num lugar só
       - name: Subir o ServeRest
+        id: api
         run: npm run app:up
 
       - name: Rodar os testes
         run: npm run test:serverest
+
+      # Roda mesmo se o passo anterior falhar: uma regressão não pode esconder a outra
+      - name: Rodar os testes orientados a dados
+        if: ${{ !cancelled() && steps.api.outcome == 'success' }}
+        run: npm run test:dados
 
       # A semente é o id da execução: se falhar aqui, dá para repetir a mesma ordem localmente
       - name: Rodar em ordem aleatória (independência dos testes)
@@ -59,7 +65,7 @@ jobs:
         if: ${{ !cancelled() }}
         uses: mikepenz/action-junit-report@v6
         with:
-          report_paths: reports/serverest-junit.xml
+          report_paths: reports/serverest*-junit.xml
           check_name: ServeRest — resultado dos testes
           include_passed: true
           detailed_summary: true
