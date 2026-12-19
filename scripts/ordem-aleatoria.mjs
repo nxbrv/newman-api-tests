@@ -1,7 +1,21 @@
 // Prova que os testes são independentes: embaralha as requisições de cada pasta e roda a collection.
 // A semente aparece no log. Para repetir a mesma ordem: SEMENTE=123 npm run test:ordem
+// Uso: node scripts/ordem-aleatoria.mjs [serverest|restful-booker]
 import { readFileSync } from 'node:fs';
 import newman from 'newman';
+
+const configuracoes = {
+  // "Dados" precisa de um arquivo de dados: roda no test:dados. O fluxo não é embaralhado: cada passo depende do anterior.
+  serverest: { comando: 'test:ordem', fora: 'Dados', naOrdem: ['Fluxo de compra'] },
+  // "Bugs" roda no job exploratório e falha de propósito.
+  'restful-booker': { comando: 'test:booker:ordem', fora: 'Bugs', naOrdem: [] },
+};
+const nomeDaCollection = process.argv[2] ?? 'serverest';
+const configuracao = configuracoes[nomeDaCollection];
+if (!configuracao) {
+  console.error(`Collection desconhecida: "${nomeDaCollection}". Use: ${Object.keys(configuracoes).join(' ou ')}`);
+  process.exit(1);
+}
 
 const semente = Number(process.env.SEMENTE ?? Date.now() % 1_000_000);
 if (!Number.isInteger(semente)) {
@@ -25,20 +39,18 @@ function embaralhar(lista) {
   }
 }
 
-const collection = JSON.parse(readFileSync('collections/serverest.postman_collection.json', 'utf8'));
-// "Dados" precisa de um arquivo de dados: roda no test:dados.
-collection.item = collection.item.filter((pasta) => pasta.name !== 'Dados');
+const collection = JSON.parse(readFileSync(`collections/${nomeDaCollection}.postman_collection.json`, 'utf8'));
+collection.item = collection.item.filter((pasta) => pasta.name !== configuracao.fora);
 // Só dentro das pastas: a ordem entre elas fica, porque "Limpeza" precisa ser a última.
-// O fluxo é a exceção: cada passo depende do anterior.
 function embaralharPasta(pasta) {
   if (!pasta.item) return; // é uma requisição, não uma pasta
-  if (pasta.name === 'Fluxo de compra') return;
+  if (configuracao.naOrdem.includes(pasta.name)) return;
   embaralhar(pasta.item);
   pasta.item.forEach(embaralharPasta);
 }
 collection.item.forEach(embaralharPasta);
 
-console.log(`Semente: ${semente}`);
+console.log(`${collection.info.name}, semente: ${semente}`);
 newman.run(
   {
     collection,
@@ -52,7 +64,7 @@ newman.run(
     // Zero asserções também é falha: significa que nada foi testado.
     if (erro || falhas > 0 || total === 0) {
       const motivo = erro?.message ?? (falhas > 0 ? `${falhas} falha(s)` : 'nenhuma asserção rodou');
-      console.error(`\n✗ ${motivo}. Para repetir: SEMENTE=${semente} npm run test:ordem`);
+      console.error(`\n✗ ${motivo}. Para repetir: SEMENTE=${semente} npm run ${configuracao.comando}`);
       process.exitCode = 1;
       return;
     }

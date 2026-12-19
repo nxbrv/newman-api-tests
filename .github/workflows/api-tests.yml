@@ -1,4 +1,6 @@
-# Testes de API do ServeRest: rodam em todo PR e quebram o pipeline em caso de regressão.
+# Testes de API: rodam em todo PR.
+# - ServeRest e Restful-Booker (regressão): quebram o pipeline.
+# - Restful-Booker, caça a bugs (exploratório): mostra quais bugs conhecidos continuam lá, sem quebrar o PR.
 name: API Tests (Newman)
 
 on:
@@ -41,7 +43,7 @@ jobs:
       # Mesmo comando e mesmo compose da máquina local, então a versão da API fica num lugar só
       - name: Subir o ServeRest
         id: api
-        run: npm run app:up
+        run: npm run app:up:serverest
 
       - name: Rodar os testes
         run: npm run test:serverest
@@ -77,5 +79,95 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: serverest-reports
+          path: reports/
+          retention-days: 14
+
+  restful-booker:
+    name: Restful-Booker
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      AMBIENTE: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      # A imagem é fixada pelo digest no docker-compose.yml: os bugs de hoje são os bugs de amanhã.
+      - name: Subir o Restful-Booker
+        run: npm run app:up:booker
+
+      # Só a regressão. A pasta "Bugs" falha de propósito e roda no job exploratório.
+      - name: Rodar os testes
+        run: npm run test:booker
+
+      - name: Rodar em ordem aleatória (independência dos testes)
+        env:
+          SEMENTE: ${{ github.run_id }}
+        run: npm run test:booker:ordem
+
+      - name: Log do Restful-Booker
+        if: failure()
+        run: npm run app:logs
+
+      - name: Publicar resultado JUnit
+        if: ${{ !cancelled() }}
+        uses: mikepenz/action-junit-report@v6
+        with:
+          report_paths: reports/restful-booker-junit.xml
+          check_name: Restful-Booker — resultado dos testes
+          include_passed: true
+          detailed_summary: true
+          require_tests: true
+
+      - name: Salvar relatórios
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: restful-booker-reports
+          path: reports/
+          retention-days: 14
+
+  restful-booker-bugs:
+    name: Restful-Booker — caça a bugs (exploratório)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Não quebra o PR. O job só fica vermelho quando algo muda em relação ao catálogo
+    # (data/bugs-restful-booker.json): um bug que deixou de reproduzir ou uma execução com problema.
+    # A tabela com a situação de cada bug vai para o resumo da execução.
+    continue-on-error: true
+    env:
+      AMBIENTE: ci
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Subir o Restful-Booker
+        run: npm run app:up:booker
+
+      - name: Caçar os bugs conhecidos
+        run: npm run test:bugs
+
+      # O job só fica vermelho em mudança ou problema de execução: é quando o log da API ajuda.
+      - name: Log do Restful-Booker
+        if: failure()
+        run: npm run app:logs
+
+      - name: Salvar relatórios
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: restful-booker-bugs
           path: reports/
           retention-days: 14

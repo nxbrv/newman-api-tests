@@ -11,3 +11,12 @@ services:
     ports:
       # Só em 127.0.0.1 (nada aberto para a rede local) e na 3100, porque a 3000 é comum em servidores de dev.
       - "127.0.0.1:3100:3000"
+
+  restful-booker:
+    # A imagem só publica a tag `latest`. Fixar pelo digest garante a mesma API em toda execução,
+    # inclusive os bugs: os testes da pasta "Bugs" dependem deles.
+    image: docker.io/mwinteringham/restfulbooker@sha256:a87ae093264caf64cad2557256921cbdb1fec466d6356b5e140e3f060b904f04
+    platform: linux/amd64
+    ports:
+      # A 3001 do container vira 3101 no host, ao lado da 3100 do ServeRest.
+      - "127.0.0.1:3101:3001"
