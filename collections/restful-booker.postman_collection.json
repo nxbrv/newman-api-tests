@@ -1,0 +1,2191 @@
+{
+	"info": {
+		"_postman_id": "c2a1d8ef-4b63-4d2f-8e1c-6f8a3b7d9e22",
+		"name": "Restful-Booker",
+		"description": "Testes de API do Restful-Booker, uma API com bugs de propósito. As pastas Autenticação e Reservas são regressão e quebram o PR. A pasta Bugs confere o comportamento correto e roda no job exploratório. Veja o README do repositório.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Autenticação",
+			"description": "O token do POST /auth (cookie) e o Basic Auth do admin liberam PUT, PATCH e DELETE.",
+			"item": [
+				{
+					"name": "Gerar token com as credenciais do admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('token');",
+									"",
+									"// O token só vale alguma coisa se abrir a porta: altera a reserva com ele, sem mudar nada.",
+									"pm.test('O token novo autoriza alterar uma reserva', (done) => {",
+									"    const token = pm.response.json().token;",
+									"    api(pm).enviar('PATCH', '/booking/' + pm.collectionVariables.get('reservaId'), { corpo: {}, token }, (erro, resposta) => {",
+									"        try {",
+									"            pm.expect(erro).to.equal(null);",
+									"            pm.expect(resposta.code).to.eql(200);",
+									"            done();",
+									"        } catch (falha) {",
+									"            done(falha);",
+									"        }",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"username\": \"{{adminUsuario}}\",\n\t\"password\": \"{{adminSenha}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/auth",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"auth"
+							]
+						},
+						"description": "O token tem 15 caracteres hexadecimais e funciona: o teste o usa numa alteração de verdade."
+					},
+					"response": []
+				},
+				{
+					"name": "Não gerar token com senha errada",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// O status (200) é um bug, e está no RB-01. Aqui só importa que nenhum token saia.",
+									"pm.test('Não devolve token', () => pm.expect(pm.response.json()).to.not.have.property('token'));",
+									"pm.test('Informa o motivo', () => pm.expect(pm.response.json()).to.eql({ reason: 'Bad credentials' }));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"username\": \"{{adminUsuario}}\",\n\t\"password\": \"senha-errada\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/auth",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"auth"
+							]
+						},
+						"description": "Senha errada não pode gerar token. O status da resposta é o RB-01, na pasta Bugs."
+					},
+					"response": []
+				},
+				{
+					"name": "Não alterar reserva sem autenticação",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(403, 'Forbidden');",
+									"const id = pm.collectionVariables.get('reservaId');",
+									"api(pm).testarReserva('A reserva não mudou', id, api(pm).reservaEsperada('reserva'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Sem cookie nem Basic Auth, a API recusa e a reserva fica como estava."
+					},
+					"response": []
+				},
+				{
+					"name": "Não excluir reserva com token inválido",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(403, 'Forbidden');",
+									"const id = pm.collectionVariables.get('reservaId');",
+									"api(pm).testarReserva('A reserva continua lá', id, api(pm).reservaEsperada('reserva'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "token=token-que-nao-existe"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Um token que a API não emitiu não vale. Prova também que o cookie é conferido, não só a presença dele."
+					},
+					"response": []
+				},
+				{
+					"name": "Alterar reserva com Basic Auth do admin",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"const esperada = api(pm).reservaEsperada('reserva', { firstname: pm.collectionVariables.get('novoNome') });",
+									"pm.test('Devolve a reserva alterada', () => pm.expect(pm.response.json()).to.eql(esperada));",
+									"api(pm).testarReserva('A alteração foi gravada', pm.collectionVariables.get('reservaId'), esperada);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"auth": {
+							"type": "basic",
+							"basic": [
+								{
+									"key": "username",
+									"value": "{{adminUsuario}}",
+									"type": "string"
+								},
+								{
+									"key": "password",
+									"value": "{{adminSenha}}",
+									"type": "string"
+								}
+							]
+						},
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "A alternativa ao cookie. O Authorization é montado pelo Postman a partir da aba \"Authorization\" (tipo Basic)."
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta: cada um recebe um {{token}} novo, a própria reserva",
+							"// ({{reservaId}}, {{reservaNome}}) e um nome inédito para cadastrar ({{novoNome}}).",
+							"api(pm).autenticar();",
+							"api(pm).criarReserva('reserva');",
+							"pm.collectionVariables.set('novoNome', api(pm).novaReserva().firstname);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Reservas",
+			"description": "CRUD de reservas e filtros da busca. Cada teste recebe a própria reserva.",
+			"item": [
+				{
+					"name": "Criar reserva",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const enviado = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reservaCriada');",
+									"pm.test('Devolve o que foi enviado', () => pm.expect(pm.response.json().booking).to.eql(enviado));",
+									"api(pm).testarReserva('A reserva foi gravada', pm.response.json().bookingid, enviado);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "A resposta repete a reserva com o id novo, e o GET confirma o que foi gravado."
+					},
+					"response": []
+				},
+				{
+					"name": "Criar reserva em XML",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reservaCriada');",
+									"// No XML tudo é texto: a API converte totalprice e depositpaid. depositpaid false é o RB-05.",
+									"api(pm).testarReserva('A reserva foi gravada com os tipos convertidos', pm.response.json().bookingid, {",
+									"    firstname: pm.collectionVariables.get('novoNome'),",
+									"    lastname: 'Newman',",
+									"    totalprice: 150,",
+									"    depositpaid: true,",
+									"    bookingdates: { checkin: '2031-03-10', checkout: '2031-03-15' },",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "text/xml"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "<booking>\n\t<firstname>{{novoNome}}</firstname>\n\t<lastname>Newman</lastname>\n\t<totalprice>150</totalprice>\n\t<depositpaid>true</depositpaid>\n\t<bookingdates>\n\t\t<checkin>2031-03-10</checkin>\n\t\t<checkout>2031-03-15</checkout>\n\t</bookingdates>\n</booking>",
+							"options": {
+								"raw": {
+									"language": "xml"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "O corpo vai em XML (Content-Type text/xml) e a resposta vem em JSON (Accept). Os números do XML viram números."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar reserva",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reserva');",
+									"pm.test('Devolve a reserva como foi criada', () => {",
+									"    pm.expect(pm.response.json()).to.eql(api(pm).reservaEsperada('reserva'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Todos os campos voltam iguais ao cadastro, inclusive o opcional additionalneeds."
+					},
+					"response": []
+				},
+				{
+					"name": "Buscar reserva em XML",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"// O Content-Type da resposta é o RB-18: ele diz text/html.",
+									"// xml2Json é do sandbox do Postman. No XML tudo é texto: por isso '150' e 'true' entre aspas.",
+									"pm.test('Devolve a reserva como foi criada', () => {",
+									"    pm.expect(xml2Json(pm.response.text()).booking).to.eql({",
+									"        firstname: pm.collectionVariables.get('reservaNome'),",
+									"        lastname: 'Newman',",
+									"        totalprice: '150',",
+									"        depositpaid: 'true',",
+									"        bookingdates: { checkin: '2031-03-10', checkout: '2031-03-15' },",
+									"        additionalneeds: 'Café da manhã',",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/xml"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Com Accept application/xml, a mesma reserva vem em XML."
+					},
+					"response": []
+				},
+				{
+					"name": "Não encontrar reserva inexistente",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(404, 'Not Found');"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{idInexistente}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "O id 0 nunca existe: a API numera a partir de 1."
+					},
+					"response": []
+				},
+				{
+					"name": "Listar reservas",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('A lista inclui a reserva do teste', () => {",
+									"    const ids = pm.response.json().map(({ bookingid }) => bookingid);",
+									"    pm.expect(ids).to.include(Number(pm.collectionVariables.get('reservaId')));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "Só os ids, sem os dados das reservas."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar por nome e sobrenome",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('Traz só a reserva do teste', () => {",
+									"    pm.expect(pm.response.json()).to.eql([{ bookingid: Number(pm.collectionVariables.get('reservaId')) }]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{reservaNome}}&lastname=Newman",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{reservaNome}}"
+								},
+								{
+									"key": "lastname",
+									"value": "Newman"
+								}
+							]
+						},
+						"description": "O nome é único por teste, então o filtro tem que devolver exatamente uma reserva."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar por nome sem resultado",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"pm.test('Lista vazia', () => pm.expect(pm.response.json()).to.eql([]));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{novoNome}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{novoNome}}"
+								}
+							]
+						},
+						"description": "Filtro sem resultado é lista vazia, não 404."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar por checkin anterior",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('Traz só a reserva do teste', () => {",
+									"    pm.expect(pm.response.json()).to.eql([{ bookingid: Number(pm.collectionVariables.get('reservaId')) }]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{reservaNome}}&checkin=2031-03-09",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{reservaNome}}"
+								},
+								{
+									"key": "checkin",
+									"value": "2031-03-09"
+								}
+							]
+						},
+						"description": "A reserva entra no dia 10, então o filtro \"a partir do dia 9\" a inclui. O dia 10 exato é o RB-14."
+					},
+					"response": []
+				},
+				{
+					"name": "Filtrar por checkout na mesma data",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('Traz só a reserva do teste', () => {",
+									"    pm.expect(pm.response.json()).to.eql([{ bookingid: Number(pm.collectionVariables.get('reservaId')) }]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{reservaNome}}&checkout=2031-03-15",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{reservaNome}}"
+								},
+								{
+									"key": "checkout",
+									"value": "2031-03-15"
+								}
+							]
+						},
+						"description": "A documentação diz \"maior ou igual\", então a própria data entra. As outras datas estão no RB-15."
+					},
+					"response": []
+				},
+				{
+					"name": "Atualizar reserva",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const enviado = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('reserva');",
+									"pm.test('Devolve a reserva atualizada', () => pm.expect(pm.response.json()).to.eql(enviado));",
+									"api(pm).testarReserva('A atualização foi gravada', pm.collectionVariables.get('reservaId'), enviado);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 320,\n\t\"depositpaid\": false,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-04-01\",\n\t\t\"checkout\": \"2031-04-03\"\n\t},\n\t\"additionalneeds\": \"Berço\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Todos os campos mudam. O PUT sem um campo opcional é o RB-13."
+					},
+					"response": []
+				},
+				{
+					"name": "Não atualizar reserva sem campo obrigatório",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).testarResposta(400, 'Bad Request');",
+									"const id = pm.collectionVariables.get('reservaId');",
+									"api(pm).testarReserva('A reserva não mudou', id, api(pm).reservaEsperada('reserva'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"lastname\": \"Sem Nome\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Sem firstname, o PUT é recusado e nada muda (no POST, o mesmo erro responde 500: RB-02)."
+					},
+					"response": []
+				},
+				{
+					"name": "Alterar só o preço",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"const esperada = api(pm).reservaEsperada('reserva', { totalprice: 999 });",
+									"pm.test('Muda só o preço', () => pm.expect(pm.response.json()).to.eql(esperada));",
+									"api(pm).testarReserva('A alteração foi gravada', pm.collectionVariables.get('reservaId'), esperada);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"totalprice\": 999\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "O PATCH muda o campo enviado e mantém os outros."
+					},
+					"response": []
+				},
+				{
+					"name": "Excluir reserva",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// O status (201) é um bug, e está no RB-17. Aqui só importa que a reserva some.",
+									"api(pm).testarGravado('A reserva foi excluída', '/booking/' + pm.collectionVariables.get('reservaId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Confere pelo GET que a reserva sumiu."
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta: cada um recebe um {{token}} novo, a própria reserva",
+							"// ({{reservaId}}, {{reservaNome}}) e um nome inédito para cadastrar ({{novoNome}}).",
+							"api(pm).autenticar();",
+							"api(pm).criarReserva('reserva');",
+							"pm.collectionVariables.set('novoNome', api(pm).novaReserva().firstname);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Bugs",
+			"description": "Cada requisição confere o comportamento CORRETO, então falha enquanto o bug existir. Roda no job exploratório (npm run test:bugs), que não quebra o PR. O número RB-NN liga o teste à issue, em data/bugs-restful-booker.json.",
+			"item": [
+				{
+					"name": "RB-01 Senha errada no login responde 401",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 401', () => pm.response.to.have.status(401));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"username\": \"{{adminUsuario}}\",\n\t\"password\": \"senha-errada\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/auth",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"auth"
+							]
+						},
+						"description": "Credencial errada é falha de autenticação: 401. A API responde 200, como se o login tivesse dado certo, e o cliente precisa olhar o corpo para saber."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-02 Reserva sem campo obrigatório responde 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"api(pm).testarNadaGravado('lastname', pm.collectionVariables.get('novoNome'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"lastname\": \"{{novoNome}}\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "Erro do cliente é 4xx. A API responde 500, como se tivesse quebrado. O PUT, para o mesmo erro, responde 400."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-03 Accept não suportado não grava a reserva",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 406', () => pm.response.to.have.status(406));",
+									"api(pm).testarNadaGravado('firstname', pm.collectionVariables.get('novoNome'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "text/plain"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "Se a API recusa o Accept, o cadastro não pode acontecer. Ela responde 418 e grava a reserva mesmo assim: o cliente acha que falhou, tenta de novo, e a reserva fica duplicada."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-04 Accept com vários tipos é aceito",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"pm.test('Devolve a reserva em JSON', () => {",
+									"    pm.expect(pm.response.json().firstname).to.eql(pm.collectionVariables.get('reservaNome'));",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json, text/plain, */*"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "Navegadores e bibliotecas (axios, fetch) mandam uma lista no Accept. A API só aceita a string exata e responde 418."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-05 depositpaid false em XML grava false",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Devolve depositpaid false', () => pm.expect(pm.response.json().booking.depositpaid).to.eql(false));",
+									"api(pm).testarGravado('Gravou depositpaid false', '/booking/' + pm.response.json().bookingid, (resposta) => {",
+									"    pm.expect(resposta.json().depositpaid).to.eql(false);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "text/xml"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "<booking>\n\t<firstname>{{novoNome}}</firstname>\n\t<lastname>Newman</lastname>\n\t<totalprice>150</totalprice>\n\t<depositpaid>false</depositpaid>\n\t<bookingdates>\n\t\t<checkin>2031-03-10</checkin>\n\t\t<checkout>2031-03-15</checkout>\n\t</bookingdates>\n</booking>",
+							"options": {
+								"raw": {
+									"language": "xml"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "No XML, \"false\" é texto, e Boolean(\"false\") é true. Resultado: por XML não dá para cadastrar reserva sem sinal pago."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-06 totalprice com centavos mantém os centavos",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Devolve 150.5', () => pm.expect(pm.response.json().booking.totalprice).to.eql(150.5));",
+									"api(pm).testarGravado('Gravou 150.5', '/booking/' + pm.response.json().bookingid, (resposta) => {",
+									"    pm.expect(resposta.json().totalprice).to.eql(150.5);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150.5,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "A documentação diz Number. A API passa o valor por parseInt e perde os centavos sem avisar."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-07 totalprice não numérico responde 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"api(pm).testarNadaGravado('firstname', pm.collectionVariables.get('novoNome'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": \"abc\",\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "A API aceita \"abc\" como preço e grava a reserva com totalprice null."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-08 Checkout antes do checkin responde 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"api(pm).testarNadaGravado('firstname', pm.collectionVariables.get('novoNome'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-15\",\n\t\t\"checkout\": \"2031-03-10\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "Sair antes de entrar é impossível. A API grava a reserva assim mesmo."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-09 Data inválida responde 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"api(pm).testarNadaGravado('firstname', pm.collectionVariables.get('novoNome'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{novoNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"data-invalida\",\n\t\t\"checkout\": \"2031-03-15\"\n\t},\n\t\"additionalneeds\": \"Café da manhã\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "A API grava a data inválida, e depois a devolve como \"0NaN-aN-aN\"."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-10 PATCH só do checkin mantém o checkout",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const datas = { checkin: '2031-03-11', checkout: '2031-03-15' };",
+									"pm.test('Devolve o checkout que já existia', () => pm.expect(pm.response.json().bookingdates).to.eql(datas));",
+									"const esperada = api(pm).reservaEsperada('reserva', { bookingdates: datas });",
+									"api(pm).testarReserva('Gravou o checkin novo e manteve o checkout', pm.collectionVariables.get('reservaId'), esperada);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-11\"\n\t}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "A documentação lista bookingdates.checkin como campo opcional do PATCH. A API troca o objeto bookingdates inteiro, o checkout some e passa a ser devolvido como \"0NaN-aN-aN\"."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-11 PATCH com firstname nulo responde 400",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 400', () => pm.response.to.have.status(400));",
+									"const id = pm.collectionVariables.get('reservaId');",
+									"api(pm).testarReserva('A reserva não mudou', id, api(pm).reservaEsperada('reserva'));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": null\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "O POST e o PUT exigem firstname, o PATCH aceita apagá-lo. A reserva fica com firstname null."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-12 bookingid no corpo não muda o id da reserva",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"// Um id alto e aleatório, para não cair numa reserva que existe. Entra na Limpeza antes,",
+									"// porque se o bug acontecer a reserva vai parar nele.",
+									"const idDoCorpo = 900000 + Math.floor(Math.random() * 100000);",
+									"pm.collectionVariables.set('idDoCorpo', idDoCorpo);",
+									"api(pm).registrarParaLimpeza(idDoCorpo);"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const id = pm.collectionVariables.get('reservaId');",
+									"api(pm).testarReserva('A reserva continua no id original', id, api(pm).reservaEsperada('reserva'));",
+									"api(pm).testarGravado('Nenhuma reserva no id do corpo', '/booking/' + pm.collectionVariables.get('idDoCorpo'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PATCH",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"bookingid\": {{idDoCorpo}}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "O id vem da URL. A API copia o bookingid do corpo para a reserva, que muda de id, e ainda responde 405, como se nada tivesse acontecido. O PUT faz o mesmo."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-13 PUT substitui a reserva inteira",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"const enviado = JSON.parse(pm.variables.replaceIn(pm.request.body.raw));",
+									"pm.test('Devolve só o que foi enviado', () => pm.expect(pm.response.json()).to.eql(enviado));",
+									"api(pm).testarReserva('Gravou só o que foi enviado', pm.collectionVariables.get('reservaId'), enviado);"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							},
+							{
+								"key": "Accept",
+								"value": "application/json"
+							},
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n\t\"firstname\": \"{{reservaNome}}\",\n\t\"lastname\": \"Newman\",\n\t\"totalprice\": 150,\n\t\"depositpaid\": true,\n\t\"bookingdates\": {\n\t\t\"checkin\": \"2031-03-10\",\n\t\t\"checkout\": \"2031-03-15\"\n\t}\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "PUT troca o recurso inteiro: o additionalneeds que não foi enviado deveria sumir. A API mistura o corpo com a reserva antiga e o mantém."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-14 Filtro checkin inclui a própria data",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('Traz só a reserva do teste', () => {",
+									"    pm.expect(pm.response.json()).to.eql([{ bookingid: Number(pm.collectionVariables.get('reservaId')) }]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{reservaNome}}&checkin=2031-03-10",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{reservaNome}}"
+								},
+								{
+									"key": "checkin",
+									"value": "2031-03-10"
+								}
+							]
+						},
+						"description": "A documentação diz \"checkin maior ou igual\". A API usa \"maior que\", e a reserva que entra no próprio dia fica de fora."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-15 Filtro checkout traz checkout maior ou igual",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"api(pm).testarContrato('ids');",
+									"pm.test('Traz só a reserva do teste', () => {",
+									"    pm.expect(pm.response.json()).to.eql([{ bookingid: Number(pm.collectionVariables.get('reservaId')) }]);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking?firstname={{reservaNome}}&checkout=2031-03-14",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							],
+							"query": [
+								{
+									"key": "firstname",
+									"value": "{{reservaNome}}"
+								},
+								{
+									"key": "checkout",
+									"value": "2031-03-14"
+								}
+							]
+						},
+						"description": "A documentação diz \"checkout maior ou igual\". A API faz o contrário (\"menor que\"): com o dia 14, a reserva que sai no dia 15 fica de fora."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-16 Excluir reserva inexistente responde 404",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 404', () => pm.response.to.have.status(404));"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{idInexistente}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{idInexistente}}"
+							]
+						},
+						"description": "Recurso que não existe é 404, como no GET. A API responde 405 (método não permitido) no DELETE, no PUT e no PATCH."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-17 Excluir reserva responde 200 ou 204",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200 ou 204', () => pm.expect(pm.response.code).to.be.oneOf([200, 204]));",
+									"api(pm).testarGravado('A reserva foi excluída', '/booking/' + pm.collectionVariables.get('reservaId'), (resposta) => {",
+									"    pm.expect(resposta.code).to.eql(404);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [
+							{
+								"key": "Cookie",
+								"value": "token={{token}}"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "201 quer dizer \"criado\". A API responde 201 ao excluir (a documentação registra, mas contraria o HTTP)."
+					},
+					"response": []
+				},
+				{
+					"name": "RB-18 Resposta em XML declara Content-Type XML",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Content-Type application/xml', () => {",
+									"    pm.expect(pm.response.headers.get('Content-Type')).to.include('application/xml');",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/xml"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking/{{reservaId}}",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking",
+								"{{reservaId}}"
+							]
+						},
+						"description": "O corpo vem em XML, mas o cabeçalho diz text/html. Um cliente que decide pelo Content-Type trata a resposta como página."
+					},
+					"response": []
+				}
+			],
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"type": "text/javascript",
+						"exec": [
+							"// Roda antes de cada teste desta pasta: cada um recebe um {{token}} novo, a própria reserva",
+							"// ({{reservaId}}, {{reservaNome}}) e um nome inédito para cadastrar ({{novoNome}}).",
+							"api(pm).autenticar();",
+							"api(pm).criarReserva('reserva');",
+							"pm.collectionVariables.set('novoNome', api(pm).novaReserva().firstname);"
+						]
+					}
+				}
+			]
+		},
+		{
+			"name": "Limpeza",
+			"description": "Fica por último: apaga as reservas que os testes criaram.",
+			"item": [
+				{
+					"name": "Apagar as reservas que os testes criaram",
+					"event": [
+						{
+							"listen": "prerequest",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"api(pm).autenticar();"
+								]
+							}
+						},
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test('Status 200', () => pm.response.to.have.status(200));",
+									"",
+									"const reservas = JSON.parse(pm.collectionVariables.get('reservasCriadas') || '[]');",
+									"const token = pm.collectionVariables.get('token');",
+									"",
+									"// Chama `acao` para cada item e `depois` quando todas terminarem. Parte já foi excluída pelos",
+									"// próprios testes, e a API responde 405 para essas. Quem diz se deu certo é a conferência no fim.",
+									"const paraTodos = (itens, acao, depois) => {",
+									"    let pendentes = itens.length;",
+									"    if (pendentes === 0) return depois();",
+									"    const pronto = () => {",
+									"        pendentes -= 1;",
+									"        if (pendentes === 0) depois();",
+									"    };",
+									"    itens.forEach((item) => acao(item, pronto));",
+									"};",
+									"",
+									"pm.test('Nada do que os testes criaram sobrou', (done) => {",
+									"    const sobraram = [];",
+									"    const apagar = (bookingid, pronto) => api(pm).enviar('DELETE', '/booking/' + bookingid, { token }, pronto);",
+									"    const conferir = (bookingid, pronto) => {",
+									"        api(pm).enviar('GET', '/booking/' + bookingid, {}, (erro, resposta) => {",
+									"            if (erro || resposta.code !== 404) sobraram.push(bookingid);",
+									"            pronto();",
+									"        });",
+									"    };",
+									"    paraTodos(reservas, apagar, () => {",
+									"        paraTodos(reservas, conferir, () => {",
+									"            try {",
+									"                pm.expect(sobraram, 'reservas que sobraram').to.eql([]);",
+									"                pm.collectionVariables.unset('reservasCriadas');",
+									"                done();",
+									"            } catch (falha) {",
+									"                done(falha);",
+									"            }",
+									"        });",
+									"    });",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [
+							{
+								"key": "Accept",
+								"value": "application/json"
+							}
+						],
+						"url": {
+							"raw": "{{bookerUrl}}/booking",
+							"host": [
+								"{{bookerUrl}}"
+							],
+							"path": [
+								"booking"
+							]
+						},
+						"description": "O script apaga as reservas registradas durante a execução e confirma, uma por uma, que sumiram."
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Roda antes de TODA requisição da collection.",
+					"",
+					"// 1. Trava: os testes criam e apagam reservas, então só rodam contra o container local, nunca contra",
+					"//    restful-booker.herokuapp.com. Mesma regra da collection do ServeRest: confere o bookerUrl (usado pelos",
+					"//    ajudantes) e a URL desta requisição. A regex exige o endereço inteiro: em http://localhost:x@outro-host,",
+					"//    \"localhost\" é só o usuário.",
+					"const alvoLocal = /^(https?:\\/\\/)?(localhost|127\\.0\\.0\\.1)(:\\d+)?([/?#]|$)/;",
+					"const alvos = ['{{bookerUrl}}', pm.request.url.toString()].map((url) => pm.variables.replaceIn(url));",
+					"const alvoRemoto = alvos.find((url) => !alvoLocal.test(url));",
+					"if (alvoRemoto !== undefined) {",
+					"    // O teste que falha vem antes do skip: pular sem falhar deixaria o pipeline verde sem testar nada.",
+					"    pm.test('O alvo é o container local', () => {",
+					"        // Sem usuário e senha: esta mensagem vai para os relatórios.",
+					"        const semCredenciais = alvoRemoto.replace(/^(https?:\\/\\/)?.*@/, '$1***@');",
+					"        pm.expect.fail('A requisição iria para \"' + semCredenciais + '\". Use o container: npm run app:up:booker');",
+					"    });",
+					"    pm.execution.setNextRequest(null);",
+					"    pm.execution.skipRequest();",
+					"}",
+					"",
+					"// 2. Contratos (JSON Schema) das respostas. Os tipos vêm da documentação da API, servida pela própria imagem",
+					"//    em /apidoc. Todo campo é obrigatório, menos additionalneeds, que a documentação trata como opcional.",
+					"//    Campo a mais reprova: um campo que some ou muda de nome quebra o teste.",
+					"const texto = { type: 'string', minLength: 1 };",
+					"// `dia`, não `data`: `data` é global do sandbox (os dados da iteração) e não pode ser redeclarada.",
+					"const dia = { type: 'string', pattern: '^\\\\d{4}-\\\\d{2}-\\\\d{2}$' };",
+					"const id = { type: 'integer', minimum: 1, maximum: Number.MAX_SAFE_INTEGER };",
+					"const objeto = (properties, opcionais = []) => ({",
+					"    type: 'object',",
+					"    required: Object.keys(properties).filter((campo) => !opcionais.includes(campo)),",
+					"    additionalProperties: false,",
+					"    properties,",
+					"});",
+					"",
+					"const reserva = objeto(",
+					"    {",
+					"        firstname: texto,",
+					"        lastname: texto,",
+					"        // \"Number\" na documentação: centavos são válidos (a API os descarta, veja RB-06).",
+					"        totalprice: { type: 'number', minimum: 0 },",
+					"        depositpaid: { type: 'boolean' },",
+					"        bookingdates: objeto({ checkin: dia, checkout: dia }),",
+					"        additionalneeds: { type: 'string' },",
+					"    },",
+					"    ['additionalneeds'],",
+					");",
+					"const contratos = {",
+					"    reserva,",
+					"    reservaCriada: objeto({ bookingid: id, booking: reserva }),",
+					"    ids: { type: 'array', items: objeto({ bookingid: id }) },",
+					"    token: objeto({ token: { type: 'string', pattern: '^[0-9a-f]{15}$' } }),",
+					"};",
+					"",
+					"// 3. Funções compartilhadas. Sem const/let de propósito: assim `api` fica visível nos outros",
+					"//    scripts da mesma requisição (pasta e teste). Chame sempre como api(pm): cada script tem o próprio",
+					"//    `pm`, e com o `pm` deste script, que já terminou, os testes sumiriam do relatório sem falhar.",
+					"api = (pm) => {",
+					"    const variaveis = pm.collectionVariables;",
+					"",
+					"    const ajudantes = {",
+					"        // O nome é único em cada chamada: os filtros da API buscam pelo nome exato, então cada teste acha",
+					"        // só a própria reserva, mesmo com as 10 reservas aleatórias que a API cria ao subir.",
+					"        novaReserva: (campos = {}) => ({",
+					"            firstname: 'QA ' + pm.variables.replaceIn('{{$guid}}'),",
+					"            lastname: 'Newman',",
+					"            totalprice: 150,",
+					"            depositpaid: true,",
+					"            bookingdates: { checkin: '2031-03-10', checkout: '2031-03-15' },",
+					"            additionalneeds: 'Café da manhã',",
+					"            ...campos,",
+					"        }),",
+					"",
+					"        // Erro lançado no callback seria engolido pelo Newman: aqui ele vira um teste que falha.",
+					"        enviar: (method, caminho, { corpo, token } = {}, callback) => {",
+					"            const requisicao = {",
+					"                url: pm.variables.get('bookerUrl') + caminho,",
+					"                method,",
+					"                // Sem Accept, ou com mais de um tipo, a API responde 418 (veja RB-04).",
+					"                header: { Accept: 'application/json' },",
+					"            };",
+					"            if (token) requisicao.header.Cookie = 'token=' + token;",
+					"            if (corpo) {",
+					"                requisicao.header['Content-Type'] = 'application/json';",
+					"                requisicao.body = { mode: 'raw', raw: JSON.stringify(corpo) };",
+					"            }",
+					"            pm.sendRequest(requisicao, (erro, resposta) => {",
+					"                try {",
+					"                    callback(erro, resposta);",
+					"                } catch (falha) {",
+					"                    pm.test('Callback de ' + method + ' ' + caminho, () => {",
+					"                        throw falha;",
+					"                    });",
+					"                }",
+					"            });",
+					"        },",
+					"",
+					"        // Anota o id em reservasCriadas. A pasta \"Limpeza\" apaga todas no fim.",
+					"        registrarParaLimpeza: (bookingid) => {",
+					"            const registradas = JSON.parse(variaveis.get('reservasCriadas') || '[]');",
+					"            if (!registradas.includes(bookingid)) variaveis.set('reservasCriadas', JSON.stringify([...registradas, bookingid]));",
+					"        },",
+					"",
+					"        // --- Preparação: dados de apoio, guardados em variáveis (token, reservaId, reservaNome...) ---",
+					"",
+					"        preparar: (method, caminho, opcoes, depois) => {",
+					"            ajudantes.enviar(method, caminho, opcoes, (erro, resposta) => {",
+					"                if (erro || resposta.code !== 200) {",
+					"                    pm.test('Preparação: ' + method + ' ' + caminho, () => {",
+					"                        pm.expect.fail(String(erro || resposta.code + ' ' + resposta.text()));",
+					"                    });",
+					"                    return;",
+					"                }",
+					"                depois(resposta.json());",
+					"            });",
+					"        },",
+					"",
+					"        autenticar: (depois = () => {}) => {",
+					"            variaveis.unset('token');",
+					"            const corpo = { username: variaveis.get('adminUsuario'), password: variaveis.get('adminSenha') };",
+					"            ajudantes.preparar('POST', '/auth', { corpo }, ({ token }) => {",
+					"                // Credencial errada também responde 200 (RB-01): quem diz se deu certo é o token.",
+					"                if (!token) {",
+					"                    pm.test('Preparação: POST /auth', () => pm.expect.fail('a API não devolveu o token'));",
+					"                    return;",
+					"                }",
+					"                variaveis.set('token', token);",
+					"                depois();",
+					"            });",
+					"        },",
+					"",
+					"        // Guarda <prefixo>Id, <prefixo>Nome e <prefixo>Corpo (o JSON enviado, para comparar depois).",
+					"        criarReserva: (prefixo, campos, depois = () => {}) => {",
+					"            ['Id', 'Nome', 'Corpo'].forEach((campo) => variaveis.unset(prefixo + campo));",
+					"            const corpo = ajudantes.novaReserva(campos);",
+					"            ajudantes.preparar('POST', '/booking', { corpo }, ({ bookingid }) => {",
+					"                ajudantes.registrarParaLimpeza(bookingid);",
+					"                variaveis.set(prefixo + 'Id', bookingid);",
+					"                variaveis.set(prefixo + 'Nome', corpo.firstname);",
+					"                variaveis.set(prefixo + 'Corpo', JSON.stringify(corpo));",
+					"                depois();",
+					"            });",
+					"        },",
+					"",
+					"        // A reserva de <prefixo>, como foi criada, com as mudanças aplicadas.",
+					"        reservaEsperada: (prefixo, mudancas = {}) => ({ ...JSON.parse(variaveis.get(prefixo + 'Corpo')), ...mudancas }),",
+					"",
+					"        // --- Verificações ---",
+					"",
+					"        // Status e corpo exatos. Os erros desta API vêm em texto puro (\"Forbidden\", \"Not Found\"...).",
+					"        testarResposta: (status, texto) => {",
+					"            pm.test('Status ' + status, () => pm.response.to.have.status(status));",
+					"            pm.test('Corpo: ' + texto, () => pm.expect(pm.response.text()).to.eql(texto));",
+					"        },",
+					"",
+					"        testarContrato: (nome) => {",
+					"            pm.test('Contrato: ' + nome, () => {",
+					"                // Sem esta linha, um nome digitado errado não validaria nada.",
+					"                if (!contratos[nome]) throw new Error('Contrato inexistente: ' + nome);",
+					"                pm.response.to.have.jsonSchema(contratos[nome]);",
+					"            });",
+					"        },",
+					"",
+					"        // Confere o estado gravado com um GET. O try/catch leva o erro do callback ao done:",
+					"        // sem ele, a falha não apareceria neste teste.",
+					"        testarGravado: (nomeDoTeste, caminho, verificar) => {",
+					"            pm.test(nomeDoTeste, (done) => {",
+					"                ajudantes.enviar('GET', caminho, {}, (erro, resposta) => {",
+					"                    try {",
+					"                        pm.expect(erro).to.equal(null);",
+					"                        verificar(resposta);",
+					"                        done();",
+					"                    } catch (falha) {",
+					"                        done(falha);",
+					"                    }",
+					"                });",
+					"            });",
+					"        },",
+					"",
+					"        // A reserva gravada no id é exatamente `esperada`.",
+					"        testarReserva: (nomeDoTeste, bookingid, esperada) => {",
+					"            ajudantes.testarGravado(nomeDoTeste, '/booking/' + bookingid, (resposta) => {",
+					"                pm.expect(resposta.code).to.eql(200);",
+					"                pm.expect(resposta.json()).to.eql(esperada);",
+					"            });",
+					"        },",
+					"",
+					"        // Nenhuma reserva atende ao filtro (ex.: firstname=...). Se a API gravou mesmo assim, a reserva",
+					"        // entra na lista da Limpeza antes de o teste falhar.",
+					"        testarNadaGravado: (campo, valor) => {",
+					"            const caminho = '/booking?' + campo + '=' + encodeURIComponent(valor);",
+					"            ajudantes.testarGravado('Nada foi gravado', caminho, (resposta) => {",
+					"                const ids = resposta.json().map(({ bookingid }) => bookingid);",
+					"                ids.forEach(ajudantes.registrarParaLimpeza);",
+					"                pm.expect(ids).to.eql([]);",
+					"            });",
+					"        },",
+					"    };",
+					"    return ajudantes;",
+					"};"
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"exec": [
+					"// Roda depois de TODA requisição, antes do teste específico dela.",
+					"",
+					"// Registra para limpeza a reserva criada, mesmo que o teste falhe em seguida.",
+					"// Só JSON traz o id: com outro Accept, quem acha a reserva é o testarNadaGravado.",
+					"if (pm.request.method === 'POST' && pm.request.url.getPath() === '/booking') {",
+					"    let bookingid;",
+					"    try {",
+					"        bookingid = pm.response.json().bookingid;",
+					"    } catch (naoEhJson) {",
+					"        bookingid = undefined;",
+					"    }",
+					"    if (bookingid !== undefined) api(pm).registrarParaLimpeza(bookingid);",
+					"}",
+					"",
+					"// Não há \"Responde em JSON\" aqui, como no ServeRest: esta API responde erros em texto puro e aceita XML.",
+					"const tempoMaximoMs = Number(pm.environment.get('tempoMaximoMs'));",
+					"pm.test('Responde em menos de ' + tempoMaximoMs + ' ms', () => {",
+					"    pm.expect(pm.response.responseTime).to.be.below(tempoMaximoMs);",
+					"});"
+				]
+			}
+		}
+	],
+	"variable": [
+		{
+			"key": "idInexistente",
+			"value": "0"
+		},
+		{
+			"key": "adminUsuario",
+			"value": "admin"
+		},
+		{
+			"key": "adminSenha",
+			"value": "password123"
+		}
+	]
+}

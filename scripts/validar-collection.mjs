@@ -31,7 +31,13 @@ function validarScripts(item, onde, ehRaiz) {
   }
 }
 
-function validarItens(itens, onde) {
+// Cada collection usa a própria variável de URL, que a trava de alvo local confere.
+const variavelDaUrl = {
+  'collections/serverest.postman_collection.json': 'baseUrl',
+  'collections/restful-booker.postman_collection.json': 'bookerUrl',
+};
+
+function validarItens(itens, onde, variavel) {
   const nomes = new Set();
   for (const item of itens) {
     const local = `${onde} / ${item.name}`;
@@ -40,16 +46,20 @@ function validarItens(itens, onde) {
     validarScripts(item, local, false);
 
     if (item.item) {
-      validarItens(item.item, local);
+      validarItens(item.item, local, variavel);
       continue;
     }
 
     totalRequisicoes += 1;
     const url = item.request.url ?? '';
-    if (!/^\{\{baseUrl\}\}([/?]|$)/.test(url.raw ?? url)) erros.push(`${local}: a URL deve começar com {{baseUrl}}`);
+    const inicio = `{{${variavel}}}`;
+    const raw = url.raw ?? url;
+    if (!(raw === inicio || raw.startsWith(`${inicio}/`) || raw.startsWith(`${inicio}?`))) {
+      erros.push(`${local}: a URL deve começar com ${inicio}`);
+    }
     // O Newman monta a requisição com url.host, não com url.raw: os dois precisam apontar para o mesmo lugar.
-    if (typeof url === 'object' && JSON.stringify(url.host) !== '["{{baseUrl}}"]') {
-      erros.push(`${local}: url.host deve ser exatamente ["{{baseUrl}}"]`);
+    if (typeof url === 'object' && JSON.stringify(url.host) !== JSON.stringify([inicio])) {
+      erros.push(`${local}: url.host deve ser exatamente ["${inicio}"]`);
     }
     if (!item.request.description) erros.push(`${local}: falta a descrição (o porquê do teste)`);
     const testes = (item.event ?? []).filter((evento) => evento.listen === 'test').map(codigoDe).join('\n');
@@ -61,16 +71,43 @@ for (const caminho of jsonsDe('collections')) {
   const collection = ler(caminho);
   if (!collection.info?.schema?.includes('/v2.1.0/')) erros.push(`${caminho}: exporte no formato Collection v2.1, o que o Newman lê`);
   validarScripts(collection, caminho, true);
-  validarItens(collection.item, caminho);
+  const variavel = variavelDaUrl[caminho];
+  if (!variavel) erros.push(`${caminho}: cadastre a variável de URL desta collection em variavelDaUrl`);
+  else validarItens(collection.item, caminho, variavel);
 }
 
-// O test:serverest lista as pastas com --folder. Uma pasta nova fora da lista nunca rodaria, e ninguém perceberia.
-// "Dados" é a exceção: roda no test:dados.
-const comando = `${ler('package.json').scripts['test:serverest']} `.replaceAll("'", '');
-for (const { name } of ler('collections/serverest.postman_collection.json').item) {
-  if (name !== 'Dados' && !comando.includes(`--folder ${name} `)) {
-    erros.push(`package.json: a pasta "${name}" não está no test:serverest`);
+// Os comandos de teste listam as pastas com --folder. Uma pasta nova fora da lista nunca rodaria, e ninguém perceberia.
+// As exceções rodam em comando próprio: "Dados" no test:dados e "Bugs" no test:bugs.
+const comandos = [
+  ['test:serverest', 'collections/serverest.postman_collection.json', 'Dados'],
+  ['test:booker', 'collections/restful-booker.postman_collection.json', 'Bugs'],
+];
+for (const [script, caminho, excecao] of comandos) {
+  const comando = `${ler('package.json').scripts[script]} `.replaceAll("'", '');
+  for (const { name } of ler(caminho).item) {
+    if (name !== excecao && !comando.includes(`--folder ${name} `)) {
+      erros.push(`package.json: a pasta "${name}" não está no ${script}`);
+    }
   }
+}
+
+// Cada teste da pasta Bugs é um bug do catálogo, com issue aberta, e vice-versa. É o que liga o teste à issue.
+const catalogo = ler('data/bugs-restful-booker.json');
+const testesDeBug = ler('collections/restful-booker.postman_collection.json').item.find(({ name }) => name === 'Bugs').item;
+const ids = new Set();
+for (const { id, issue, severidade } of catalogo) {
+  const local = `data/bugs-restful-booker.json: ${id}`;
+  if (!/^RB-\d{2}$/.test(id)) erros.push(`${local}: o id deve ser RB-NN`);
+  if (ids.has(id)) erros.push(`${local}: id repetido`);
+  ids.add(id);
+  if (!Number.isInteger(issue)) erros.push(`${local}: falta o número da issue`);
+  if (!['alta', 'média', 'baixa'].includes(severidade)) erros.push(`${local}: severidade deve ser alta, média ou baixa`);
+  if (testesDeBug.filter(({ name }) => name.startsWith(`${id} `)).length !== 1) {
+    erros.push(`${local}: precisa de exatamente uma requisição "${id} ..." na pasta Bugs`);
+  }
+}
+for (const { name } of testesDeBug) {
+  if (!ids.has(name.split(' ')[0])) erros.push(`Bugs / ${name}: o nome deve começar com um id do catálogo (RB-NN)`);
 }
 
 // Variável que existe só em um ambiente: funciona na minha máquina e quebra no CI.

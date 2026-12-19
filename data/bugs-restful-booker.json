@@ -1,0 +1,92 @@
+[
+  {
+    "id": "RB-01",
+    "issue": 4,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-02",
+    "issue": 5,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-03",
+    "issue": 6,
+    "severidade": "alta"
+  },
+  {
+    "id": "RB-04",
+    "issue": 7,
+    "severidade": "baixa"
+  },
+  {
+    "id": "RB-05",
+    "issue": 8,
+    "severidade": "alta"
+  },
+  {
+    "id": "RB-06",
+    "issue": 9,
+    "severidade": "alta"
+  },
+  {
+    "id": "RB-07",
+    "issue": 10,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-08",
+    "issue": 11,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-09",
+    "issue": 12,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-10",
+    "issue": 13,
+    "severidade": "alta"
+  },
+  {
+    "id": "RB-11",
+    "issue": 14,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-12",
+    "issue": 15,
+    "severidade": "alta"
+  },
+  {
+    "id": "RB-13",
+    "issue": 16,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-14",
+    "issue": 17,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-15",
+    "issue": 18,
+    "severidade": "média"
+  },
+  {
+    "id": "RB-16",
+    "issue": 19,
+    "severidade": "baixa"
+  },
+  {
+    "id": "RB-17",
+    "issue": 20,
+    "severidade": "baixa"
+  },
+  {
+    "id": "RB-18",
+    "issue": 21,
+    "severidade": "baixa"
+  }
+]

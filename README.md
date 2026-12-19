@@ -6,31 +6,41 @@
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
 
 Automação de testes de API com **Postman + Newman**, integrada ao **GitHub Actions**. Se uma regra da API quebrar,
-o pipeline quebra junto.
+o pipeline quebra junto. E, numa API com bugs de propósito, os testes encontram os bugs, que viram issues.
 
 **APIs alvo:**
 
 - [ServeRest](https://github.com/ServeRest/ServeRest), uma loja virtual feita para praticar testes. Roda em
   container, local e no CI, então os testes nunca tocam na instância pública.
-- [Restful-Booker](https://restful-booker.herokuapp.com), uma API com bugs de propósito, para a caça a bugs (Fase 4).
+- [Restful-Booker](https://restful-booker.herokuapp.com), uma API de reservas com bugs de propósito. Também roda em
+  container. Os testes de regressão cobrem o que ela faz certo, e a [caça a bugs](#caça-a-bugs-restful-booker)
+  encontrou 18 bugs, cada um com teste e [issue](https://github.com/nxbrv/newman-api-tests/issues?q=label%3Arestful-booker).
 
-🚧 **Em construção:** as Fases 1 a 3 estão prontas: 59 casos isolados, um fluxo de compra de 15 passos e
-54 linhas de validação de campos. Veja o [roadmap](#roadmap).
+🚧 **Em construção:** as Fases 1 a 4 estão prontas. No ServeRest: 59 casos isolados, um fluxo de compra de 15 passos e
+54 linhas de validação de campos. No Restful-Booker: 19 casos de regressão e 18 bugs. Veja o [roadmap](#roadmap).
 
 ## Arquitetura
 
 ```mermaid
 flowchart LR
-    PR[Pull Request / push / manual] --> V[Validar a collection]
-    V --> UP[Subir o ServeRest: compose]
-    UP --> T[Newman: collection]
-    T --> D[Newman: orientado a dados]
-    D --> O[Newman: ordem aleatória]
-    T -. requisições .-> S[(ServeRest :3100)]
-    D -. requisições .-> S
-    O -. requisições .-> S
-    T & D --> J[JUnit: check no PR]
-    T & D --> H[htmlextra: artifact]
+    PR[Pull Request / push / manual] --> V & B & X
+    subgraph V[Job ServeRest: quebra o PR]
+        direction TB
+        V1[Validar as collections] --> V2[Regressão] --> V3[Orientado a dados] --> V4[Ordem aleatória]
+    end
+    subgraph B[Job Restful-Booker: quebra o PR]
+        direction TB
+        B1[Regressão] --> B2[Ordem aleatória]
+    end
+    subgraph X[Job caça a bugs: exploratório]
+        direction TB
+        X1[Pasta Bugs] --> X2[Compara com o catálogo]
+    end
+    V -. :3100 .-> S[(ServeRest)]
+    B -. :3101 .-> R[(Restful-Booker)]
+    X -. :3101 .-> R
+    V & B --> J[JUnit: checks no PR]
+    X --> M[Tabela dos bugs no resumo da execução]
 ```
 
 ## Estratégia de teste
@@ -43,7 +53,9 @@ flowchart LR
 3. **Tudo o que é criado é apagado.** Cada cadastro é registrado na hora, mesmo que o teste falhe logo depois,
    e a pasta **Limpeza** apaga tudo e confirma que nada sobrou.
 4. **O contrato documentado manda.** O ServeRest responde `400` para id inexistente, onde o comum seria `404`.
-   O Swagger documenta `400`, então é isso que o teste espera.
+   O Swagger documenta `400`, então é isso que o teste espera. No Restful-Booker, onde os desvios são bugs de
+   propósito, cada comportamento é verificado num lugar só: o que a API faz certo vai para a regressão, e o que ela
+   faz errado vira um teste que confere o certo, na pasta **Bugs** (veja a [caça a bugs](#caça-a-bugs-restful-booker)).
 5. **O formato também é contrato.** Um JSON Schema confere tipos, limites e nomes dos campos nas respostas de sucesso
    que trazem dados. Um campo que some, muda de tipo ou aparece a mais quebra o teste, mesmo em registros que o teste
    não criou.
@@ -191,46 +203,136 @@ corpo válido e troca um campo só:
 Recusa precisa trazer a mensagem exata, e um `GET` confere que nada foi gravado. Valor aceito é conferido no registro
 gravado.
 
+### Restful-Booker (regressão)
+
+Cada teste recebe um token novo e a própria reserva, com nome único: os filtros da API buscam pelo nome exato, então
+cada teste acha só a sua, mesmo com as 10 reservas aleatórias que a API cria ao subir.
+
+| Caso | Requisição | Tipo | Esperado |
+|---|---|---|---|
+| Gerar token com as credenciais do admin | `POST /auth` | positivo | 200, token de 15 caracteres hexadecimais que autoriza uma alteração de verdade |
+| Não gerar token com senha errada | `POST /auth` | negativo | sem token, com o motivo |
+| Não alterar reserva sem autenticação | `PUT /booking/:id` | negativo | 403, reserva não muda |
+| Não excluir reserva com token inválido | `DELETE /booking/:id` | negativo | 403, reserva continua lá |
+| Alterar reserva com Basic Auth do admin | `PATCH /booking/:id` | positivo | 200, alteração gravada |
+| Criar reserva | `POST /booking` | positivo | 200, contrato, resposta e registro iguais ao enviado |
+| Criar reserva em XML | `POST /booking` | positivo | 200, números do XML gravados como números |
+| Buscar reserva | `GET /booking/:id` | positivo | 200, contrato, todos os campos iguais ao cadastro |
+| Buscar reserva em XML | `GET /booking/:id` | positivo | 200, mesma reserva em XML |
+| Não encontrar reserva inexistente | `GET /booking/0` | negativo | 404 |
+| Listar reservas | `GET /booking` | positivo | 200, contrato, inclui a reserva do teste |
+| Filtrar por nome e sobrenome | `GET /booking?firstname=&lastname=` | positivo | só a reserva do teste |
+| Filtrar por nome sem resultado | `GET /booking?firstname=` | limite | lista vazia, não 404 |
+| Filtrar por checkin anterior | `GET /booking?checkin=` | positivo | só a reserva do teste |
+| Filtrar por checkout na mesma data | `GET /booking?checkout=` | limite | só a reserva do teste |
+| Atualizar reserva | `PUT /booking/:id` | positivo | 200, todos os campos mudam e são gravados |
+| Não atualizar sem campo obrigatório | `PUT /booking/:id` | negativo | 400, reserva não muda |
+| Alterar só o preço | `PATCH /booking/:id` | positivo | 200, só o preço muda |
+| Excluir reserva | `DELETE /booking/:id` | positivo | a reserva some (o status é o RB-17) |
+
+O mesmo proxy simulou 10 regressões nesta API, e todas foram pegas. Alguns exemplos:
+
+| Bug simulado | Quem pegou |
+|---|---|
+| `PUT` responde 200 mas não grava | "A atualização foi gravada" |
+| `DELETE` responde 201 mas não apaga | "A reserva foi excluída" e a Limpeza |
+| `PUT` e `DELETE` liberados sem autenticação | os dois casos de 403, inclusive "A reserva não mudou" |
+| `PATCH` muda também outro campo | "Muda só o preço" e "A alteração foi gravada" |
+| Filtro por nome ignorado | os três filtros |
+| `POST` deixa de devolver `additionalneeds` | "Devolve o que foi enviado" |
+
+## Caça a bugs (Restful-Booker)
+
+O Restful-Booker tem bugs de propósito. Li o código da imagem, sondei a API e escrevi um teste para cada desvio. O
+teste confere o comportamento **correto**, então ele falha enquanto o bug existir. Cada um virou uma issue, com passo a
+passo em `curl`, resposta real e a linha do código que causa o bug.
+
+| Bug | Severidade | Issue |
+|---|---|---|
+| RB-01 Login com senha errada responde 200 | média | [#4](https://github.com/nxbrv/newman-api-tests/issues/4) |
+| RB-02 Reserva sem campo obrigatório responde 500 | média | [#5](https://github.com/nxbrv/newman-api-tests/issues/5) |
+| RB-03 POST com Accept não suportado responde 418, mas grava a reserva | **alta** | [#6](https://github.com/nxbrv/newman-api-tests/issues/6) |
+| RB-04 Accept com vários tipos responde 418 | baixa | [#7](https://github.com/nxbrv/newman-api-tests/issues/7) |
+| RB-05 depositpaid false enviado em XML é gravado como true | **alta** | [#8](https://github.com/nxbrv/newman-api-tests/issues/8) |
+| RB-06 totalprice com centavos é truncado | **alta** | [#9](https://github.com/nxbrv/newman-api-tests/issues/9) |
+| RB-07 totalprice não numérico é aceito e gravado como null | média | [#10](https://github.com/nxbrv/newman-api-tests/issues/10) |
+| RB-08 Reserva com checkout antes do checkin é aceita | média | [#11](https://github.com/nxbrv/newman-api-tests/issues/11) |
+| RB-09 Data inválida é aceita e devolvida como "0NaN-aN-aN" | média | [#12](https://github.com/nxbrv/newman-api-tests/issues/12) |
+| RB-10 PATCH só do checkin apaga o checkout | **alta** | [#13](https://github.com/nxbrv/newman-api-tests/issues/13) |
+| RB-11 PATCH aceita firstname nulo | média | [#14](https://github.com/nxbrv/newman-api-tests/issues/14) |
+| RB-12 bookingid no corpo muda o id da reserva, e a API responde 405 | **alta** | [#15](https://github.com/nxbrv/newman-api-tests/issues/15) |
+| RB-13 PUT mantém campos que não foram enviados | média | [#16](https://github.com/nxbrv/newman-api-tests/issues/16) |
+| RB-14 Filtro checkin exclui a própria data | média | [#17](https://github.com/nxbrv/newman-api-tests/issues/17) |
+| RB-15 Filtro checkout faz o contrário do documentado | média | [#18](https://github.com/nxbrv/newman-api-tests/issues/18) |
+| RB-16 Reserva inexistente responde 405 no DELETE, PUT e PATCH | baixa | [#19](https://github.com/nxbrv/newman-api-tests/issues/19) |
+| RB-17 Excluir reserva responde 201 Created | baixa | [#20](https://github.com/nxbrv/newman-api-tests/issues/20) |
+| RB-18 Resposta em XML vem com Content-Type text/html | baixa | [#21](https://github.com/nxbrv/newman-api-tests/issues/21) |
+
+**Severidade:** alta perde ou corrompe dado sem aviso. Média aceita dado inválido ou responde de um jeito que leva o
+cliente ao erro. Baixa é status ou cabeçalho fora do padrão HTTP, sem perda de dado.
+
+**Como o job exploratório decide.** O [`cacar-bugs.mjs`](scripts/cacar-bugs.mjs) roda a pasta Bugs e compara o
+resultado com o catálogo [`data/bugs-restful-booker.json`](data/bugs-restful-booker.json), que liga cada RB-NN à issue
+dele. Falhar é o esperado, e a tabela com a situação de cada bug vai para o resumo da execução no GitHub. O job só
+fica vermelho quando algo **muda**:
+
+| Situação | Quer dizer | Resultado |
+|---|---|---|
+| 🐞 reproduz | o teste do comportamento correto falhou: o bug continua lá | ok |
+| ✅ não reproduz mais | o teste passou: o bug sumiu, ou o teste deixou de pegá-lo | falha: confira à mão e feche a issue |
+| ⚠️ inconclusivo | a preparação (token, reserva) falhou: o resultado não vale | falha |
+| ⚠️ não rodou | nenhum teste daquele bug rodou | falha |
+
+Mesmo vermelho, o job não bloqueia o PR (`continue-on-error`). Simulei com um proxy: com o RB-01 e o RB-17 "corrigidos",
+o job marcou cada um como "não reproduz mais" e falhou. Com o login quebrado, marcou os 18 como inconclusivos, em vez
+de contar falhas de preparação como bugs.
+
 ## Como rodar
 
 Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: `COMPOSE="podman compose" npm run app:up`.
 
 ```bash
 npm install
-npm run app:up          # sobe o ServeRest em http://localhost:3100
-npm test                # roda tudo e gera reports/serverest.html e reports/serverest-dados.html
-npm run test:login      # só uma pasta: test:login, test:usuarios, test:produtos, test:carrinhos ou test:fluxo
-npm run test:dados      # só a validação de campos, uma vez por linha de data/campos.json
-npm run test:ordem      # embaralha a ordem dos testes
-npm run validar         # confere a collection sem subir a API
+npm run app:up            # sobe o ServeRest (localhost:3100) e o Restful-Booker (localhost:3101)
+npm test                  # toda a regressão, com relatórios em reports/
+npm run test:login        # só uma pasta: test:login, test:usuarios, test:produtos, test:carrinhos ou test:fluxo
+npm run test:dados        # só a validação de campos, uma vez por linha de data/campos.json
+npm run test:booker       # só o Restful-Booker
+npm run test:bugs         # caça a bugs: a tabela vai para reports/restful-booker-bugs.md
+npm run test:ordem        # embaralha a ordem dos testes do ServeRest (test:booker:ordem, do Restful-Booker)
+npm run validar           # confere as collections sem subir as APIs
 npm run app:down
 ```
 
-Para explorar no Postman, importe os arquivos de `collections/` e `environments/` e escolha o ambiente
-**ServeRest - local**.
+Para subir uma API só: `npm run app:up:serverest` ou `npm run app:up:booker`.
+
+Para explorar no Postman, importe os arquivos de `collections/` e `environments/` e escolha o ambiente **Local**.
 
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `AMBIENTE` | `local` | arquivo de `environments/` a usar (`local` ou `ci`) |
 | `COMPOSE` | `docker compose` | comando de compose (ex.: `podman compose`) |
-| `SEMENTE` | aleatória | repete uma ordem do `test:ordem` |
+| `SEMENTE` | aleatória | repete uma ordem do `test:ordem` ou do `test:booker:ordem` |
 
 ## Estrutura
 
 ```
 collections/
-└── serverest.postman_collection.json     # testes: uma pasta por recurso
+├── serverest.postman_collection.json       # testes do ServeRest: uma pasta por recurso
+└── restful-booker.postman_collection.json  # regressão do Restful-Booker e a pasta Bugs
 data/
-└── campos.json                           # uma linha por caso de validação de campo
+├── campos.json                             # uma linha por caso de validação de campo
+└── bugs-restful-booker.json                # catálogo: cada RB-NN com a issue e a severidade
 environments/
-├── local.postman_environment.json        # URL e tempo máximo na minha máquina
-└── ci.postman_environment.json           # os mesmos, no GitHub Actions
+├── local.postman_environment.json          # URLs e tempo máximo na minha máquina
+└── ci.postman_environment.json             # os mesmos, no GitHub Actions
 scripts/
-├── aguardar-app.mjs                      # espera a API responder
-├── ordem-aleatoria.mjs                   # prova que os testes são independentes
-├── testar-dados.mjs                      # roda a pasta Dados e gera o JUnit dela
-└── validar-collection.mjs                # sintaxe e convenções da collection
-docker-compose.yml                        # ServeRest com versão fixa (local e CI)
+├── aguardar-app.mjs                        # espera a API responder
+├── cacar-bugs.mjs                          # roda a pasta Bugs e compara com o catálogo
+├── ordem-aleatoria.mjs                     # prova que os testes são independentes
+├── testar-dados.mjs                        # roda a pasta Dados e gera o JUnit dela
+└── validar-collection.mjs                  # sintaxe e convenções das collections
+docker-compose.yml                          # as duas APIs com versão fixa (local e CI)
 ```
 
 ## Decisões
@@ -259,8 +361,8 @@ própria collection contra um container local.
 - **Uma collection por API, uma pasta por recurso.** Os scripts comuns ficam num lugar só, e `--folder` roda uma parte.
 - **Scripts em três níveis.** A collection cuida do que vale para tudo (trava, limpeza, tempo, formato), a pasta
   prepara os dados, e a requisição só verifica o próprio caso.
-- **Trava contra alvo remoto.** Se o `baseUrl` ou a URL da requisição não for local, ela não sai e a execução falha.
-  Falhar é essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
+- **Trava contra alvo remoto.** Se o `baseUrl` (ou `bookerUrl`) ou a URL da requisição não for local, ela não sai e a
+  execução falha. Falhar é essencial: pular os testes em silêncio deixaria o pipeline verde sem testar nada.
 
 ### Contratos (JSON Schema)
 
@@ -274,6 +376,23 @@ própria collection contra um container local.
 
 **Divergência encontrada:** ao excluir um produto que está em carrinho, o Swagger documenta o campo `idCarrinho`, e a
 API 3.8.0 responde `idCarrinhos`. O teste segue o que a API responde, e a descrição dele registra a diferença.
+Reportei no ServeRest: [ServeRest#666](https://github.com/ServeRest/ServeRest/issues/666).
+
+**No Restful-Booker,** os tipos vêm da documentação que a própria imagem serve em `/apidoc`. O `additionalneeds` é o
+único campo opcional, e o `totalprice` é `number`, não inteiro: a documentação diz Number, e perder os centavos é o
+RB-06.
+
+### Bugs propositais: regressão e exploração separadas
+
+- **Pasta Bugs à parte, e não testes que esperam o comportamento errado.** Um teste que espera `500` para um campo
+  faltando passa hoje e "quebra" no dia em que o bug for corrigido. A pasta Bugs inverte isso: o teste diz o que é
+  certo, falha hoje e avisa quando o bug sumir.
+- **Um comportamento, um lugar.** A regressão de "Excluir reserva" confere que a reserva sumiu. O status `201` fica só
+  no RB-17. Assim nenhum teste depende de um bug para passar.
+- **A imagem é fixada pelo digest.** O Restful-Booker só publica `latest`. Sem o digest, uma atualização mudaria os
+  bugs sem ninguém ter mexido no projeto.
+- **Issue aberta aqui, não no projeto original.** Os bugs são de propósito, e lá seriam ruído. Aqui elas registram o
+  achado como num projeto de verdade: passos, esperado, obtido, causa e severidade.
 
 ### Fluxo de ponta a ponta
 
@@ -295,8 +414,8 @@ API 3.8.0 responde `idCarrinhos`. O teste segue o que a API responde, e a descri
 
 | Escopo | O que guarda | Exemplo |
 |---|---|---|
-| Ambiente | o que muda conforme **onde** roda | `baseUrl`, `tempoMaximoMs` |
-| Collection | dados criados **durante** a execução | `usuarioId`, `adminToken`, `carrinhoId` |
+| Ambiente | o que muda conforme **onde** roda | `baseUrl`, `bookerUrl`, `tempoMaximoMs` |
+| Collection | dados criados **durante** a execução | `usuarioId`, `adminToken`, `reservaId` |
 
 O tempo máximo é maior no CI (2 s, contra 1 s local) porque o runner é compartilhado. Ele pega travamentos, e não
 mede performance: para isso existe o meu projeto de [testes com k6](https://github.com/nxbrv/k6-performance-tests).
@@ -307,7 +426,8 @@ mede performance: para isso existe o meu projeto de [testes com k6](https://gith
 |---|---|---|
 | `cli` | quem está rodando | terminal e log do job |
 | `junit` | o GitHub | check e resumo no PR |
-| `htmlextra` | quem investiga uma falha | `reports/serverest.html` e `reports/serverest-dados.html`, artifact no CI |
+| `htmlextra` | quem investiga uma falha | um HTML por suíte em `reports/`, artifact no CI |
+| resumo próprio | quem acompanha os bugs | `reports/restful-booker-bugs.md` e o resumo da execução no GitHub |
 
 ### Armadilhas do Newman que encontrei
 
@@ -327,11 +447,25 @@ A quarta não deixa o pipeline verde, mas esconde a falha no check do PR:
    isso o `test:dados` usa o Newman como biblioteca e gera o próprio JUnit, com uma suíte por linha.
    O script também falha se algum teste esperado de uma linha não rodar.
 
+E uma que derruba tudo, mas com uma mensagem que não ajuda:
+
+5. **`data` é uma variável global do sandbox** (os dados da iteração). Um `const data = ...` no pre-request da
+   collection dá `Identifier 'data' has already been declared`, e todos os scripts falham com `api is not defined`.
+   No schema do Restful-Booker, o formato de data se chama `dia` por isso.
+
 ## CI/CD
 
 O [`api-tests.yml`](.github/workflows/api-tests.yml) roda em todo PR, a cada push na `main` e manualmente.
 
-- **O CI usa o mesmo compose da máquina local**, e não um *service container*. Assim a versão do ServeRest fica num
+São três jobs em paralelo, cada um com a própria API em container:
+
+| Job | Quebra o PR? | O que faz |
+|---|---|---|
+| ServeRest | sim | valida as collections, roda a regressão, os dados e a ordem aleatória |
+| Restful-Booker | sim | roda a regressão e a ordem aleatória |
+| Restful-Booker — caça a bugs | não | roda a pasta Bugs e publica a tabela dos bugs no resumo da execução |
+
+- **O CI usa o mesmo compose da máquina local**, e não um *service container*. Assim a versão de cada API fica num
   arquivo só.
 - **A semente da ordem aleatória é o id da execução.** Se falhar, `SEMENTE=<id> npm run test:ordem` repete a ordem.
 - **Sem relatório, o job falha** (`require_tests`): ausência de resultado não conta como sucesso.
@@ -354,5 +488,5 @@ consiga defender cada linha.
 - [x] **Fase 1:** fundação, CRUD de usuários e pipeline no PR
 - [x] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [x] **Fase 3:** fluxo de ponta a ponta e testes data-driven
-- [ ] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
+- [x] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
 - [ ] **Fase 5:** relatórios no GitHub Pages e análise dos resultados

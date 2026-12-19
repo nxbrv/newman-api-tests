@@ -14,11 +14,13 @@ ambientes, reporters) quando introduzir algo novo, para que o autor consiga defe
 - **[ServeRest](https://github.com/ServeRest/ServeRest)** (principal, ~70%): container
   `paulogoncalvesbh/serverest:3.8.0` na porta **3100** (`npm run app:up`). Versão fixa só no `docker-compose.yml`,
   que o CI também usa. Regressão quebra o pipeline.
-- **[Restful-Booker](https://restful-booker.herokuapp.com)** (~30%, Fase 4): tem bugs de propósito. Os testes que
-  os expõem rodam num job exploratório, que não quebra o PR, e viram issues.
-- **Nunca** rode contra a instância pública `serverest.dev`: o pre-request da collection bloqueia qualquer
-  `baseUrl` ou URL de requisição que não seja local.
-- Não use a porta 3000 no host: é de outro projeto do autor.
+- **[Restful-Booker](https://restful-booker.herokuapp.com)** (~30%): tem bugs de propósito. Container
+  `mwinteringham/restfulbooker`, fixado pelo **digest** (só existe a tag `latest`), na porta **3101**
+  (`npm run app:up:booker`). A regressão quebra o PR. Os testes que expõem bugs ficam na pasta **Bugs**, rodam no job
+  exploratório (`npm run test:bugs`), que não quebra o PR, e cada um tem issue no repositório.
+- **Nunca** rode contra as instâncias públicas (`serverest.dev`, `restful-booker.herokuapp.com`): o pre-request de cada
+  collection bloqueia qualquer `baseUrl`/`bookerUrl` ou URL de requisição que não seja local.
+- Não use a porta 3000 no host: é de outro projeto do autor. A 3001 também está ocupada (Grafana do projeto de k6).
 
 Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 
@@ -35,26 +37,39 @@ Comportamentos do ServeRest que surpreendem (conferidos na 3.8.0):
 - O Swagger da versão em uso está na imagem, em `/app/docs/swagger.json`: é a fonte dos tipos e limites dos schemas.
   Ele não marca campo obrigatório nas respostas, e os nossos schemas exigem todos.
 
+Restful-Booker (código na imagem, em `/restful-booker`; documentação em `/apidoc`):
+
+- Guarda tudo em memória e cria 10 reservas aleatórias ao subir. Reiniciar o container zera os dados.
+- Só responde se o `Accept` for exatamente `application/json`, `application/xml`, `application/x-www-form-urlencoded`
+  ou `*/*`. Outro valor dá 418, e no POST a reserva é gravada mesmo assim (RB-03).
+- Erros vêm em texto puro (`Forbidden`, `Not Found`), não em JSON.
+- O token do `POST /auth` não expira. Basic Auth `admin:password123` também autoriza.
+- Os 18 bugs conhecidos estão em `data/bugs-restful-booker.json`, com a issue de cada um.
+
 ## Comandos
 
 ```bash
 npm install
-npm run app:up           # sobe o ServeRest (com Podman: COMPOSE="podman compose" npm run app:up)
-npm test                 # test:serverest + test:dados, com relatórios em reports/
+npm run app:up           # sobe as duas APIs (com Podman: COMPOSE="podman compose" npm run app:up)
+                         # uma só: app:up:serverest ou app:up:booker
+npm test                 # test:serverest + test:dados + test:booker, com relatórios em reports/
 npm run test:usuarios    # só uma pasta (+ Limpeza); também test:login, test:produtos, test:carrinhos e test:fluxo
 npm run test:dados       # pasta Dados, uma vez por linha de data/campos.json
-npm run test:ordem       # ordem aleatória (repetir: SEMENTE=123 npm run test:ordem)
-npm run validar          # sintaxe e convenções da collection, sem subir a API
+npm run test:booker      # regressão do Restful-Booker
+npm run test:bugs        # pasta Bugs, comparada com o catálogo (sai 0 quando todos os bugs conhecidos reproduzem)
+npm run test:ordem       # ordem aleatória (repetir: SEMENTE=123 npm run test:ordem); test:booker:ordem no Restful-Booker
+npm run validar          # sintaxe e convenções das collections e do catálogo, sem subir as APIs
 npm run app:down
 ```
 
-Antes de dar um trabalho como pronto: `npm run validar`, `npm test` e `npm run test:ordem`. Teste novo precisa
-ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
+Antes de dar um trabalho como pronto: `npm run validar`, `npm test`, `npm run test:ordem`, `npm run test:booker:ordem`
+e `npm run test:bugs`. Teste novo precisa ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
 
 ## Arquitetura e convenções
 
-- `collections/serverest.postman_collection.json`: uma collection por API, uma pasta por recurso. O JSON é a fonte:
-  editou no Postman, exporte em **Collection v2.1** por cima do arquivo.
+- `collections/<api>.postman_collection.json`: uma collection por API, uma pasta por recurso. O JSON é a fonte:
+  editou no Postman, exporte em **Collection v2.1** por cima do arquivo. A URL usa a variável da API: `{{baseUrl}}`
+  no ServeRest, `{{bookerUrl}}` no Restful-Booker.
 - Scripts em três níveis, que rodam nesta ordem: collection → pasta → requisição.
   - Collection: trava de alvo local, contratos (JSON Schema), ajudantes `api(pm)`, testes comuns (JSON, tempo) e
     registro para limpeza.
@@ -66,13 +81,18 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
   A exceção é a pasta **Fluxo de compra**, com variáveis próprias (`fluxo...`). O `test:ordem` não a embaralha.
 - Validação de campo vai em `data/campos.json`, não em requisição nova: sem `valor`, o campo fica ausente; sem `erro`, o
   valor deve ser aceito; `gravado` é o valor esperado quando a API converte o enviado.
-- Pasta nova entra no `test:serverest` do `package.json`. O `validar` cobra.
+- Pasta nova entra no `test:serverest` ou no `test:booker` do `package.json`. O `validar` cobra.
+- Restful-Booker: cada pasta recebe `token`, a própria reserva (`reservaId`, `reservaNome`, `reservaCorpo`) e `novoNome`.
+  Um comportamento é verificado num lugar só: o que a API faz certo vai na regressão; o que faz errado vai na pasta
+  **Bugs**, num teste que confere o **certo** e se chama `RB-NN ...`. Bug novo: requisição na pasta Bugs, issue (passos
+  em `curl` rodados antes, esperado, obtido, causa, severidade) e linha em `data/bugs-restful-booker.json`.
+  Reservas criadas entram em `reservasCriadas`.
 - Usuário e produto criados entram em `usuariosCriados` e `produtosCriados`. A pasta **Limpeza** (sempre a última) apaga,
   nesta ordem: carrinhos (os dos usuários criados), produtos, usuários.
 - Quem altera dados, ou é recusado ao tentar, confere o estado com `api(pm).testarGravado(...)` ou `testarEstoque(...)`,
   não só a resposta.
 - Resposta de sucesso com dados: `testarContrato(nome)`. Recusa: `testarResposta(status, corpo)`, com o corpo exato.
-- `environments/`: só o que muda entre ambientes (`baseUrl`, `tempoMaximoMs`), com as mesmas chaves em todos.
+- `environments/`: só o que muda entre ambientes (`baseUrl`, `bookerUrl`, `tempoMaximoMs`), com as mesmas chaves em todos.
   O ambiente vem de `AMBIENTE` (`local` por padrão).
 - Código, comentários, nomes de testes, README e commits em **português**.
 
@@ -89,11 +109,16 @@ ser visto **falhando** uma vez (mude o valor esperado ou simule o bug).
 - **O reporter `junit` só guarda a última iteração** quando há `pm.sendRequest` nos scripts. Por isso `test:dados` usa
   `scripts/testar-dados.mjs`, que gera o próprio JUnit.
 - O `validar` barra as três primeiras armadilhas.
+- **`data` é global do sandbox** (dados da iteração): `const data` num script dá SyntaxError e derruba o `api`.
 
 ## CI/CD
 
-- `.github/workflows/api-tests.yml`: PR, push na `main` e manual. Valida a collection → sobe o ServeRest pelo
-  compose → roda os testes → roda os orientados a dados → roda em ordem aleatória → check JUnit + artifact `serverest-reports`.
+- `.github/workflows/api-tests.yml`: PR, push na `main` e manual. Três jobs em paralelo:
+  - **ServeRest**: valida as collections → sobe o ServeRest → testes → orientados a dados → ordem aleatória → check
+    JUnit + artifact `serverest-reports`.
+  - **Restful-Booker**: sobe a API → regressão → ordem aleatória → check JUnit + artifact `restful-booker-reports`.
+  - **Restful-Booker — caça a bugs**: `continue-on-error`. Roda `test:bugs`, publica a tabela no resumo da execução e
+    o artifact `restful-booker-bugs`. Fica vermelho só quando algo muda em relação ao catálogo.
 
 ## Fluxo de trabalho
 
@@ -104,5 +129,5 @@ Uma branch `feat/fase-N-...` por fase, com PR. O autor revisa e faz o merge. O C
 - [x] Fase 1: fundação, CRUD de usuários e pipeline no PR
 - [x] Fase 2: cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [x] Fase 3: fluxo de ponta a ponta e testes data-driven
-- [ ] Fase 4: Restful-Booker, caça a bugs, issues e job exploratório
+- [x] Fase 4: Restful-Booker, caça a bugs, issues e job exploratório
 - [ ] Fase 5: relatórios no GitHub Pages e análise no README
