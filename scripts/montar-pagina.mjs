@@ -12,6 +12,9 @@ const suites = [
   { nome: 'ServeRest: regressão', junit: 'serverest-junit.xml', html: 'serverest.html' },
   { nome: 'ServeRest: validação de campos', junit: 'serverest-dados-junit.xml', html: 'serverest-dados.html' },
   { nome: 'Restful-Booker: regressão', junit: 'restful-booker-junit.xml', html: 'restful-booker.html' },
+  // Repetem a regressão com as requisições embaralhadas: as falhas entram na conta, as verificações não.
+  { nome: 'ServeRest: ordem aleatória', ordem: 'serverest-ordem.json', repeticao: true },
+  { nome: 'Restful-Booker: ordem aleatória', ordem: 'restful-booker-ordem.json', repeticao: true },
 ];
 
 const escapar = (texto) =>
@@ -19,14 +22,24 @@ const escapar = (texto) =>
 const contar = (xml, elemento) => (xml.match(new RegExp(`<${elemento}[\\s>]`, 'g')) ?? []).length;
 
 // Arquivo ausente ou sem testes não pode aparecer como sucesso: quer dizer que a suíte não rodou.
-function lerSuite({ nome, junit, html }) {
-  const caminho = `reports/${junit}`;
-  if (!existsSync(caminho)) return { nome, situacao: 'não rodou', verificacoes: 0, falhas: 0 };
-  const xml = readFileSync(caminho, 'utf8');
-  const verificacoes = contar(xml, 'testcase');
-  const falhas = contar(xml, 'failure') + contar(xml, 'error');
-  const situacao = verificacoes === 0 ? 'nenhum teste' : falhas > 0 ? 'falhou' : 'passou';
-  return { nome, situacao, verificacoes, falhas, html: existsSync(`reports/${html}`) ? html : undefined };
+function lerSuite({ nome, junit, html, ordem, repeticao = false }) {
+  const caminho = `reports/${junit ?? ordem}`;
+  if (!existsSync(caminho)) return { nome, repeticao, situacao: 'não rodou', verificacoes: 0, falhas: 0 };
+  let verificacoes, falhas, detalhe;
+  if (junit) {
+    const xml = readFileSync(caminho, 'utf8');
+    verificacoes = contar(xml, 'testcase');
+    falhas = contar(xml, 'failure') + contar(xml, 'error');
+  } else {
+    // Escrito pelo ordem-aleatoria.mjs. Erro do Newman (collection inválida, por exemplo) conta como falha.
+    const resultado = JSON.parse(readFileSync(caminho, 'utf8'));
+    verificacoes = resultado.verificacoes;
+    falhas = resultado.erro ? Math.max(resultado.falhas, 1) : resultado.falhas;
+    detalhe = `semente ${resultado.semente}`;
+  }
+  const situacao = falhas > 0 ? 'falhou' : verificacoes === 0 ? 'nenhum teste' : 'passou';
+  const relatorio = html && existsSync(`reports/${html}`) ? html : undefined;
+  return { nome, repeticao, situacao, verificacoes, falhas, detalhe, html: relatorio };
 }
 
 function lerBugs() {
@@ -65,14 +78,22 @@ const execucao = {
   data: new Date().toISOString(),
   commit: sha?.slice(0, 7),
   execucao: process.env.GITHUB_RUN_ID,
-  verificacoes: resultados.reduce((total, { verificacoes }) => total + verificacoes, 0),
+  verificacoes: resultados
+    .filter(({ repeticao }) => !repeticao)
+    .reduce((total, { verificacoes }) => total + verificacoes, 0),
   falhas: resultados.reduce((total, { falhas }) => total + falhas, 0),
   suitesSemResultado: resultados.filter(({ situacao }) => ['não rodou', 'nenhum teste'].includes(situacao)).length,
   bugsReproduzem: bugs?.linhas.filter(({ situacao }) => situacao === 'reproduz').length,
   bugsTotal: bugs?.linhas.length,
 };
 const regressaoOk = execucao.falhas === 0 && execucao.suitesSemResultado === 0;
-const novoHistorico = publicado ? [execucao, ...historico].slice(0, LIMITE_HISTORICO) : [execucao];
+// "Re-run failed jobs" repete o id da execução: a linha nova substitui a antiga. A ordem é a do id, e não a de
+// chegada, porque uma execução mais antiga pode terminar depois de uma mais nova.
+const novoHistorico = publicado
+  ? [execucao, ...historico.filter((item) => item.execucao !== execucao.execucao)]
+      .sort((a, b) => Number(b.execucao) - Number(a.execucao))
+      .slice(0, LIMITE_HISTORICO)
+  : [execucao];
 
 // --- HTML ---
 
@@ -83,13 +104,13 @@ const selo = (situacao) => {
 
 const tabelaSuites = resultados
   .map(
-    ({ nome, situacao, verificacoes, falhas, html }) => `
+    ({ nome, situacao, verificacoes, falhas, detalhe, html }) => `
       <tr>
         <td>${escapar(nome)}</td>
         <td class="num">${verificacoes}</td>
         <td class="num">${falhas}</td>
         <td>${selo(situacao)}</td>
-        <td>${html ? `<a href="relatorios/${html}">relatório completo</a>` : '—'}</td>
+        <td>${html ? `<a href="relatorios/${html}">relatório completo</a>` : escapar(detalhe ?? '—')}</td>
       </tr>`,
   )
   .join('');
@@ -152,9 +173,13 @@ function secaoHistorico() {
     </table>`;
 }
 
-const origem = execucao.commit
-  ? `Commit ${link(linkRepo(`commit/${sha}`), execucao.commit)}, ${link(linkRepo(`actions/runs/${execucao.execucao}`), 'execução no GitHub Actions')}.`
-  : 'Gerado localmente.';
+const origem = [
+  execucao.commit ? `Commit ${link(linkRepo(`commit/${sha}`), execucao.commit)}` : 'Gerado localmente',
+  execucao.execucao ? link(linkRepo(`actions/runs/${execucao.execucao}`), 'execução no GitHub Actions') : undefined,
+]
+  .filter(Boolean)
+  .join(', ')
+  .concat('.');
 
 const pagina = `<!DOCTYPE html>
 <html lang="pt-BR">
@@ -197,7 +222,8 @@ const pagina = `<!DOCTYPE html>
   </div>
 
   <h2>Regressão</h2>
-  <p>Estas suítes quebram o PR. Cada verificação é uma asserção do Newman.</p>
+  <p>Estas suítes quebram o PR. Cada verificação é uma asserção do Newman. A ordem aleatória repete a regressão com
+  as requisições embaralhadas: as falhas dela entram na conta, as verificações não.</p>
   <table>
     <thead><tr><th>Suíte</th><th>Verificações</th><th>Falhas</th><th>Situação</th><th>Detalhes</th></tr></thead>
     <tbody>${tabelaSuites}</tbody>

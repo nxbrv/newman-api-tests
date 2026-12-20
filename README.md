@@ -45,8 +45,8 @@ flowchart LR
     X -. :3101 .-> R
     V & B --> J[JUnit: checks no PR]
     X --> M[Tabela dos bugs no resumo da execução]
-    V & B & X --> P[Página de relatórios]
-    P -- só na main --> GP[GitHub Pages]
+    V & B & X --> P[Página de relatórios: prévia no PR]
+    V & B & X -- só na main --> GP[Página com histórico no GitHub Pages]
 ```
 
 ## Estratégia de teste
@@ -496,15 +496,22 @@ mede performance: para isso existe o meu projeto de [testes com k6](https://gith
 
 - **Por que publicar, se o CI já guarda os relatórios?** O artifact expira em 14 dias, exige login no GitHub e chega
   num zip. A página abre direto no navegador, e é por ela que alguém de fora vê o resultado.
-- **Montada em todo PR, publicada só da `main`.** No PR, o job `pagina` gera o site como artifact, então dá para
+- **Prévia em todo PR, publicada só da `main`.** No PR, o job `pagina` gera o site como artifact, então dá para
   revisar a página antes do merge. O job `publicar` só roda na `main`, e o ambiente `github-pages` também só aceita a
   `main`: são duas travas.
 - **Publicada mesmo com teste falhando.** É quando o relatório mais importa. A página nunca mostra como sucesso uma
-  suíte que não rodou: arquivo ausente ou sem testes aparece como "não rodou" ou "nenhum teste".
+  suíte que não rodou: arquivo ausente ou sem testes aparece como "não rodou" ou "nenhum teste". A ordem aleatória
+  também entra, com a semente: se ela falha, o CI fica vermelho, e a página precisa ficar também.
 - **Histórico sem branch extra.** O `montar-pagina.mjs` baixa o `historico.json` publicado, acrescenta a execução e
   publica de novo. Assim o workflow não precisa de permissão de escrita no repositório. Se a leitura falhar (fora a
-  primeira publicação, que dá 404), o job falha em vez de publicar um histórico truncado. Na `main`, as páginas são
-  montadas uma de cada vez, porque cada execução lê o histórico da anterior.
+  primeira publicação, que dá 404), o job falha em vez de publicar um histórico truncado. Re-executar um job substitui
+  a linha da execução, em vez de duplicá-la.
+- **Montar e publicar no mesmo job, uma execução por vez.** Cada execução lê o histórico publicado pela anterior. Com a
+  montagem e o deploy em jobs separados, a seguinte começaria a ler antes de o deploy anterior terminar, e a linha da
+  anterior sumiria sem erro. Limite que ficou: o GitHub deixa só uma execução esperando na fila. Com três merges
+  seguidos, a do meio é cancelada enquanto espera e não entra no histórico. Os testes dela rodaram e o resultado fica
+  na aba Actions; só a linha da página se perde. Resolver isso pediria guardar o histórico fora do Pages (numa branch,
+  por exemplo), com permissão de escrita no repositório, e para um projeto com um autor o custo não compensa.
 - **O que fica público:** os relatórios mostram cada requisição, com tokens e senhas de teste. São dados de APIs em
   containers que só existiram durante o CI, e as credenciais do Restful-Booker já são públicas na documentação dele.
 
@@ -543,8 +550,8 @@ São três jobs de teste em paralelo, cada um com a própria API em container, e
 | ServeRest | sim | valida as collections, roda a regressão, os dados e a ordem aleatória |
 | Restful-Booker | sim | roda a regressão e a ordem aleatória |
 | Restful-Booker — caça a bugs | não | roda a pasta Bugs e publica a tabela dos bugs no resumo da execução |
-| Página de relatórios | não¹ | junta os relatórios dos três e monta o site |
-| Publicar no GitHub Pages | — | só na `main`: publica o site |
+| Página de relatórios (prévia) | não | fora da `main`: junta os relatórios dos três e monta o site como artifact |
+| Publicar no GitHub Pages | não¹ | só na `main`: monta o site com o histórico e publica |
 
 ¹ Falha se não conseguir ler o histórico publicado, mas isso não quebra nenhum teste.
 

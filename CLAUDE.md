@@ -120,11 +120,14 @@ e `npm run test:bugs`. Teste novo precisa ser visto **falhando** uma vez (mude o
   - **Restful-Booker**: sobe a API → regressão → ordem aleatória → check JUnit + artifact `restful-booker-reports`.
   - **Restful-Booker — caça a bugs**: `continue-on-error`. Roda `test:bugs`, publica a tabela no resumo da execução e
     o artifact `restful-booker-bugs`. Fica vermelho só quando algo muda em relação ao catálogo.
-  - **Página de relatórios**: depois dos três, mesmo com falha. Junta os artifacts e roda `montar-pagina.mjs`.
-    Na `main`, lê o `historico.json` publicado e acrescenta a execução.
-  - **Publicar no GitHub Pages**: só na `main` (o ambiente `github-pages` também só aceita a `main`).
+  - **Página de relatórios (prévia)**: fora da `main`, depois dos três, mesmo com falha. Junta os artifacts e roda
+    `montar-pagina.mjs`, sem histórico.
+  - **Publicar no GitHub Pages**: só na `main` (o ambiente `github-pages` também só aceita a `main`). Monta e publica
+    no mesmo job, numa fila só (`pages-main`): lê o `historico.json` publicado e acrescenta a execução. Com três
+    execuções seguidas, a do meio é cancelada na fila e fica fora do histórico (limite do GitHub, documentado).
 - Página: https://nxbrv.github.io/newman-api-tests/. Suíte sem relatório nunca aparece como sucesso, e falha ao ler o
-  histórico interrompe a publicação (404 é a primeira publicação).
+  histórico interrompe a publicação (404 é a primeira publicação). A ordem aleatória entra pela
+  `reports/<collection>-ordem.json`, que o `ordem-aleatoria.mjs` grava.
 
 ## Fluxo de trabalho
 
