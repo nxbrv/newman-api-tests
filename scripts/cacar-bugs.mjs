@@ -99,6 +99,9 @@ newman
       const markdown = relatorio(linhas);
       mkdirSync('reports', { recursive: true });
       writeFileSync('reports/restful-booker-bugs.md', markdown);
+      // Para a página de relatórios (scripts/montar-pagina.mjs).
+      const resultado = { linhas: linhas.map(({ detalhe, ...linha }) => linha), problemas };
+      writeFileSync('reports/restful-booker-bugs.json', `${JSON.stringify(resultado, null, 2)}\n`);
       if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, markdown);
 
       console.log(`\n${markdown}`);

@@ -1,7 +1,9 @@
 // Prova que os testes são independentes: embaralha as requisições de cada pasta e roda a collection.
 // A semente aparece no log. Para repetir a mesma ordem: SEMENTE=123 npm run test:ordem
 // Uso: node scripts/ordem-aleatoria.mjs [serverest|restful-booker]
-import { readFileSync } from 'node:fs';
+// Grava o resultado em reports/<collection>-ordem.json, para a página de relatórios: sem ele, uma falha de
+// independência deixaria o CI vermelho e a página verde.
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import newman from 'newman';
 
 const configuracoes = {
@@ -61,6 +63,11 @@ newman.run(
   (erro, resumo) => {
     const falhas = resumo?.run.failures.length ?? 0;
     const { total = 0 } = resumo?.run.stats.assertions ?? {};
+    mkdirSync('reports', { recursive: true });
+    writeFileSync(
+      `reports/${nomeDaCollection}-ordem.json`,
+      `${JSON.stringify({ semente, verificacoes: total, falhas, erro: erro?.message }, null, 2)}\n`,
+    );
     // Zero asserções também é falha: significa que nada foi testado.
     if (erro || falhas > 0 || total === 0) {
       const motivo = erro?.message ?? (falhas > 0 ? `${falhas} falha(s)` : 'nenhuma asserção rodou');

@@ -4,6 +4,7 @@
 ![Postman](https://img.shields.io/badge/Postman-FF6C37?logo=postman&logoColor=white)
 ![Newman](https://img.shields.io/badge/Newman-6.2-FF6C37)
 ![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?logo=githubactions&logoColor=white)
+[![Relatórios](https://img.shields.io/badge/relat%C3%B3rios-GitHub_Pages-222?logo=github)](https://nxbrv.github.io/newman-api-tests/)
 
 Automação de testes de API com **Postman + Newman**, integrada ao **GitHub Actions**. Se uma regra da API quebrar,
 o pipeline quebra junto. E, numa API com bugs de propósito, os testes encontram os bugs, que viram issues.
@@ -16,8 +17,11 @@ o pipeline quebra junto. E, numa API com bugs de propósito, os testes encontram
   container. Os testes de regressão cobrem o que ela faz certo, e a [caça a bugs](#caça-a-bugs-restful-booker)
   encontrou 18 bugs, cada um com teste e [issue](https://github.com/nxbrv/newman-api-tests/issues?q=label%3Arestful-booker).
 
-🚧 **Em construção:** as Fases 1 a 4 estão prontas. No ServeRest: 59 casos isolados, um fluxo de compra de 15 passos e
-54 linhas de validação de campos. No Restful-Booker: 19 casos de regressão e 18 bugs. Veja o [roadmap](#roadmap).
+**Em números:** no ServeRest, 59 casos isolados, um fluxo de compra de 15 passos e 54 linhas de validação de campos.
+No Restful-Booker, 19 casos de regressão e 18 bugs. São 884 verificações por execução.
+
+📊 **[Relatórios da última execução na `main`](https://nxbrv.github.io/newman-api-tests/)**, com o histórico e a
+situação de cada bug. A [análise dos resultados](#análise-dos-resultados) está mais abaixo.
 
 ## Arquitetura
 
@@ -41,6 +45,8 @@ flowchart LR
     X -. :3101 .-> R
     V & B --> J[JUnit: checks no PR]
     X --> M[Tabela dos bugs no resumo da execução]
+    V & B & X --> P[Página de relatórios: prévia no PR]
+    V & B & X -- só na main --> GP[Página com histórico no GitHub Pages]
 ```
 
 ## Estratégia de teste
@@ -287,6 +293,61 @@ Mesmo vermelho, o job não bloqueia o PR (`continue-on-error`). Simulei com um p
 o job marcou cada um como "não reproduz mais" e falhou. Com o login quebrado, marcou os 18 como inconclusivos, em vez
 de contar falhas de preparação como bugs.
 
+## Análise dos resultados
+
+Os números da última execução estão na [página de relatórios](https://nxbrv.github.io/newman-api-tests/). Aqui fica a
+leitura deles.
+
+### O que os testes provam
+
+- **Cobertura.** Todos os endpoints das duas APIs (menos o `/ping` do Restful-Booker, que só serve para saber se
+  ela subiu), com casos positivos, negativos e de limite, contrato nas respostas
+  com dados e conferência do estado gravado depois de toda alteração ou recusa.
+- **Que eles falham quando devem.** Simulei regressões com um proxy entre o Newman e a API: as 8 do ServeRest e as 10
+  do Restful-Booker listadas acima foram pegas. No job exploratório, bug "corrigido", Limpeza quebrada e preparação
+  que falha também viraram alerta. Um teste que nunca foi visto falhando não entra.
+- **Que eles não dependem de ordem.** Toda execução no CI embaralha as requisições com uma semente nova.
+
+### O que os testes encontraram
+
+**ServeRest:** uma divergência entre o Swagger e a API (`idCarrinho` × `idCarrinhos`), reportada no
+[ServeRest#666](https://github.com/ServeRest/ServeRest/issues/666). Os comportamentos que surpreendem, como `400`
+para id inexistente ou `PUT` que cadastra, estão no Swagger, então são contrato, e não bug.
+
+**Restful-Booker:** 18 bugs, 5 de severidade alta. Agrupados pelo tipo de falha:
+
+| Tipo de falha | Bugs | Quantos |
+|---|---|---|
+| Entrada inválida aceita ou mal recusada | RB-02, RB-07, RB-08, RB-09, RB-11 | 5 |
+| Alteração que corrompe o registro | RB-10, RB-12, RB-13 | 3 |
+| Conversão de tipo ou formato | RB-05, RB-06, RB-18 | 3 |
+| Status HTTP enganoso | RB-01, RB-16, RB-17 | 3 |
+| Negociação de conteúdo (Accept) | RB-03, RB-04 | 2 |
+| Filtros da busca | RB-14, RB-15 | 2 |
+
+**Três pontos do código explicam 9 dos 18 bugs.** O `Object.assign` raso do `update` (RB-10, RB-12 e RB-13), a
+validação que só confere se o campo existe e não roda no PATCH (RB-07, RB-08, RB-09 e RB-11), e a conversão de tipos
+na saída, com `parseInt` e `Boolean` (RB-05 e RB-06). Num projeto de verdade, eu levaria isso ao time como três
+correções, e não como nove tickets soltos.
+
+**Dois bugs de severidade alta não aparecem na resposta.** No RB-03, a API responde 418, e no RB-12, 405: o cliente
+conclui que nada aconteceu. Só o `GET` de conferência mostrou que a reserva foi gravada (RB-03) ou mudou de id
+(RB-12). É o primeiro princípio da [estratégia](#estratégia-de-teste) pagando a conta: verificar o efeito, não só a
+resposta.
+
+### O que ficou de fora
+
+- **Performance.** O tempo máximo por resposta pega travamentos, mas não mede carga. Isso está no meu projeto de
+  [testes com k6](https://github.com/nxbrv/k6-performance-tests).
+- **Concorrência.** O código do Restful-Booker guarda a reserva em uma variável global durante o cadastro (falta um
+  `let`), então duas requisições simultâneas podem se misturar. Vi isso no código, mas não escrevi um teste que
+  reproduza com confiança.
+- **Segurança além da autorização.** Os testes conferem quem pode alterar o quê, mas não procuram injeção nem
+  vazamento de dados.
+- **Expiração do token do ServeRest** (10 minutos). Testar exigiria esperar ou manipular o relógio do container.
+- **Formatos menos usados do Restful-Booker.** O XML tem cobertura parcial, e o `x-www-form-urlencoded` não tem
+  nenhuma.
+
 ## Como rodar
 
 Pré-requisitos: Node 20+ e Docker. Com Podman, prefixe os comandos do compose: `COMPOSE="podman compose" npm run app:up`.
@@ -329,6 +390,7 @@ environments/
 scripts/
 ├── aguardar-app.mjs                        # espera a API responder
 ├── cacar-bugs.mjs                          # roda a pasta Bugs e compara com o catálogo
+├── montar-pagina.mjs                       # monta o site do GitHub Pages a partir de reports/
 ├── ordem-aleatoria.mjs                     # prova que os testes são independentes
 ├── testar-dados.mjs                        # roda a pasta Dados e gera o JUnit dela
 └── validar-collection.mjs                  # sintaxe e convenções das collections
@@ -428,6 +490,30 @@ mede performance: para isso existe o meu projeto de [testes com k6](https://gith
 | `junit` | o GitHub | check e resumo no PR |
 | `htmlextra` | quem investiga uma falha | um HTML por suíte em `reports/`, artifact no CI |
 | resumo próprio | quem acompanha os bugs | `reports/restful-booker-bugs.md` e o resumo da execução no GitHub |
+| página própria | quem chega pelo portfólio | [GitHub Pages](https://nxbrv.github.io/newman-api-tests/): resumo, bugs, histórico e os htmlextra |
+
+### Relatórios no GitHub Pages
+
+- **Por que publicar, se o CI já guarda os relatórios?** O artifact expira em 14 dias, exige login no GitHub e chega
+  num zip. A página abre direto no navegador, e é por ela que alguém de fora vê o resultado.
+- **Prévia em todo PR, publicada só da `main`.** No PR, o job `pagina` gera o site como artifact, então dá para
+  revisar a página antes do merge. O job `publicar` só roda na `main`, e o ambiente `github-pages` também só aceita a
+  `main`: são duas travas.
+- **Publicada mesmo com teste falhando.** É quando o relatório mais importa. A página nunca mostra como sucesso uma
+  suíte que não rodou: arquivo ausente ou sem testes aparece como "não rodou" ou "nenhum teste". A ordem aleatória
+  também entra, com a semente: se ela falha, o CI fica vermelho, e a página precisa ficar também.
+- **Histórico sem branch extra.** O `montar-pagina.mjs` baixa o `historico.json` publicado, acrescenta a execução e
+  publica de novo. Assim o workflow não precisa de permissão de escrita no repositório. Se a leitura falhar (fora a
+  primeira publicação, que dá 404), o job falha em vez de publicar um histórico truncado. Re-executar um job substitui
+  a linha da execução, em vez de duplicá-la.
+- **Montar e publicar no mesmo job, uma execução por vez.** Cada execução lê o histórico publicado pela anterior. Com a
+  montagem e o deploy em jobs separados, a seguinte começaria a ler antes de o deploy anterior terminar, e a linha da
+  anterior sumiria sem erro. Limite que ficou: o GitHub deixa só uma execução esperando na fila. Com três merges
+  seguidos, a do meio é cancelada enquanto espera e não entra no histórico. Os testes dela rodaram e o resultado fica
+  na aba Actions; só a linha da página se perde. Resolver isso pediria guardar o histórico fora do Pages (numa branch,
+  por exemplo), com permissão de escrita no repositório, e para um projeto com um autor o custo não compensa.
+- **O que fica público:** os relatórios mostram cada requisição, com tokens e senhas de teste. São dados de APIs em
+  containers que só existiram durante o CI, e as credenciais do Restful-Booker já são públicas na documentação dele.
 
 ### Armadilhas do Newman que encontrei
 
@@ -457,13 +543,17 @@ E uma que derruba tudo, mas com uma mensagem que não ajuda:
 
 O [`api-tests.yml`](.github/workflows/api-tests.yml) roda em todo PR, a cada push na `main` e manualmente.
 
-São três jobs em paralelo, cada um com a própria API em container:
+São três jobs de teste em paralelo, cada um com a própria API em container, e dois de relatório no fim:
 
 | Job | Quebra o PR? | O que faz |
 |---|---|---|
 | ServeRest | sim | valida as collections, roda a regressão, os dados e a ordem aleatória |
 | Restful-Booker | sim | roda a regressão e a ordem aleatória |
 | Restful-Booker — caça a bugs | não | roda a pasta Bugs e publica a tabela dos bugs no resumo da execução |
+| Página de relatórios (prévia) | não | fora da `main`: junta os relatórios dos três e monta o site como artifact |
+| Publicar no GitHub Pages | não¹ | só na `main`: monta o site com o histórico e publica |
+
+¹ Falha se não conseguir ler o histórico publicado, mas isso não quebra nenhum teste.
 
 - **O CI usa o mesmo compose da máquina local**, e não um *service container*. Assim a versão de cada API fica num
   arquivo só.
@@ -489,4 +579,4 @@ consiga defender cada linha.
 - [x] **Fase 2:** cobertura completa do ServeRest (login, produtos, carrinhos, negativos, JSON Schema)
 - [x] **Fase 3:** fluxo de ponta a ponta e testes data-driven
 - [x] **Fase 4:** Restful-Booker, com caça a bugs, issues e job exploratório
-- [ ] **Fase 5:** relatórios no GitHub Pages e análise dos resultados
+- [x] **Fase 5:** relatórios no GitHub Pages e análise dos resultados
